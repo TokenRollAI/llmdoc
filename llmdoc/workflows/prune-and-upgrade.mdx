@@ -1,5 +1,5 @@
 ---
-description: prune 的语义密度收敛与 upgrade 的显式迁移、安全收尾边界。
+description: prune 语义密度收敛、dream 离线巩固（Harness cron 友好）与 upgrade 显式迁移的安全边界。
 kind: guide
 relations:
   related:
@@ -7,13 +7,16 @@ relations:
 code:
   paths:
     - skills/prune/SKILL.md
+    - skills/dream/SKILL.md
     - skills/upgrade/SKILL.md
     - cli/src/commands/prune.ts
+    - cli/src/commands/dream.ts
+    - cli/src/commands/eval.ts
     - cli/src/commands/upgrade.ts
     - cli/src/commands/init-state.ts
 ---
 
-# Prune 与 Upgrade
+# Prune、Dream 与 Upgrade
 
 ## Prune 收敛知识价值
 
@@ -21,9 +24,13 @@ CLI 的 `prune --report` 只提供规模、重复和碎片等机械信号；没�
 
 报告同时列出 startup preload 持久引用，使人工 merge/delete 在动作前看见配置影响面。直接 rename 交给 `mv` 事务性同步；人工合并或删除必须在同一写集中更新或移除受影响的 `llmdoc.config.json` 条目。缺失目标会被 validate 判错并阻止 commit，这是防止悬空启动承诺的故意门控，不应通过跳过配置校验绕开。
 
-收敛不能靠 archive、搬运低价值内容、无脑按时间删除或把无关路径挂到文档维持 coverage。success 要求知识密度或路由实质改善、validate 通过，并且合理的 `code.paths` 仍准确。
+收敛不能靠 archive、搬运低价值内容、无脑按时间删除或把无关路径挂到文档维持 coverage。success 要求知识密度或路由实质改善、validate（及已配置 `llmdoc.probes.json` 时的 `eval`）通过，并且合理的 `code.paths` 仍准确；随后通过 `commit --refresh-convergence` 原子刷新 `meta.json` 的 convergence 基线快照。
 
-当前 convergence 快照没有 prune 后的独立刷新入口，因此规模下降后 growth gate 可能继续显示 above；在 CLI 提供受控刷新能力前，以本次 report 的实际规模和候选为准。该限制消失时应删除这条过渡说明。
+## Dream 离线巩固（复用外部 Harness cron）
+
+`/llmdoc:dream` 负责跨会话空闲期巩固，弥补 `delta` 只响应代码改动、抓不出零 diff 长期错误热点记忆的盲区。定时触发直接复用外部 Harness（如 Claude Code、Antigravity `/schedule`、Paradev 自动化）自带 cron，llmdoc 不内置调度器：Harness 先跑只读 `dream --check --quiet`，无信号退出 `0` 静默跳过，有信号退出 `2` 再调用 `/llmdoc:dream`，工作区缺失或本地台账损坏退出 `1` 避免误判。
+
+`dream --report` 机械汇总五类信号：高频久未核验文档（优先读取逐文档 `verifiedAt`，旧台账回退提交时间）、`.llmdoc-tmp/reflections/pending/` 跨会话反思聚类、复现（`>= 2x`）且对当前本地知识复验仍失效的检索盲区与高频未映射探测、`startup.preload` 软预算告警（超预算触发 `exit 2`；预算内的热度升降级候选作为纯参考建议展示，不单独唤醒 cron，避免被拒绝的建议持续制造定时噪音）、以及基于 Git 追踪文本源码的博尔赫斯抽象膨胀比。所有语义重写仍由 `recorder` 折入单一 canonical owner，无人值守或映射源码 dirty 时只产出审查摘要不强行落盘；授权收尾走 `validate` + `eval` + `commit --refresh-convergence --convergence-source dream`（若修改了 `llmdoc.config.json`，需另行用 Git 提交或同批回滚）。
 
 ## Upgrade 始终显式
 

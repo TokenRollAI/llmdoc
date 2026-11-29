@@ -44,11 +44,11 @@ Antigravity 插件独立放置在 `plugins/antigravity/` 而非仓库根：因�
 
 生命周期 hook 在 Claude/Codex 中从消费仓库 cwd 启动，可能被同名 local/`file:` 依赖抢先满足，且无效 bin 不会自动回退 registry。hook 因此必须借助不同 identity 的 scoped npm alias 选择发布 runtime；alias 只隔离包解析，不改变 CLI 契约，也不用于日常交互。Antigravity 的 hook 进程工作目录则是插件目录本身、消费仓路径经 stdin JSON 传入，因此通过 `plugins/antigravity/scripts/llmdoc-hook.mjs` 读取工作区路径后仍经同一 npm alias 调用 `llmdoc hook session-start` 并封装为 `injectSteps` JSON（非 `llmdoc` 仓库快速返回 `{}`）。Antigravity 无 `PreCompact` 事件且其 `Stop` hook 只支持阻塞续跑，因此 Antigravity 插件有意只注册 `SessionStart`。
 
-SessionStart 默认同时输出状态信号与完整的最小 operating guidance，让宿主无需仓库配置也能恢复 retrieval gate、用户对齐、角色边界和 update 收尾约束。消费仓库可用 `llmdoc.config/v1` 或支持外部 `sources` 的 `llmdoc.config/v2`（以及 gitignored 的 `llmdoc.config.local.json`）关闭 guidance 或通过有序的 `startup.preload` 把指定本地/`@<alias>/` 正文直接带入冷启动 context。冷启动不对本地正文施加 llmdoc 预算，但对外部单条正文施加体积保护并以位于末尾的 completion marker 区分完整输出、部分跳过与宿主截断；只有完整 marker 可见时才承诺无需重复检索。compact 重入仅恢复配置文档 ID，不重新灌入正文。
+SessionStart 默认同时输出状态信号与完整的最小 operating guidance，让宿主无需仓库配置也能恢复 retrieval gate、用户对齐、角色边界和 update 收尾约束。消费仓库可用 `llmdoc.config/v1` 或支持外部 `sources` 的 `llmdoc.config/v2`（以及 gitignored 的 `llmdoc.config.local.json`）关闭 guidance 或通过有序的 `startup.preload` 把指定本地/`@<alias>/` 正文直接带入冷启动 context。冷启动对本地正文保留软预算告警（`startup.preloadBudgetTokens`，默认 4000 tokens，不截断正文），对外部单条正文施加体积保护并以位于末尾的 completion marker 区分完整输出、部分跳过与宿主截断；只有完整 marker 可见时才承诺无需重复检索。compact 重入仅恢复配置文档 ID，不重新灌入正文。
 
 ## 生成与一致性不变量
 
-转换与同步必须在临时副本生成后替换式落盘，防止陈旧输出残留。宿主特有元数据可以不同，skill、agent 及其按需 reference 的实际指令正文必须与 Claude canonical 一致并保持可发现；startup config reference 与 init/prune/update 的条件路由也属于这项 parity，而不是可遗漏的辅助文档。
+转换与同步必须在临时副本生成后替换式落盘，防止陈旧输出残留。宿主特有元数据可以不同，skill（含 `dream`）、agent 及其按需 reference 的实际指令正文必须与 Claude canonical 一致并保持可发现；startup config reference 与 init/prune/update/dream 的条件路由也属于这项 parity，而不是可遗漏的辅助文档。
 
 CI 必须同时检查生成面身份、指令/reference parity、可发现路径、front matter 语法、lifecycle alias 以及 Antigravity 启动适配器的成功/降级路径（本机有 `agy` 时联动执行 `agy plugin validate --strict`）；语法有效不能替代跨宿主正文一致。人工复核只补 UI policy、知识拓扑与信任模型等无法机械等价判断的部分。
 
