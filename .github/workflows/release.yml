@@ -40,6 +40,7 @@ jobs:
           npm test
           npm run build
           npm run validate:dogfood
+          npm run eval:dogfood
           npm run check:prompts
           npm run check:antigravity
 

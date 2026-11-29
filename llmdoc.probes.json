@@ -1,0 +1,99 @@
+{
+  "$schema": "https://llmdoc.tokenroll.ai/schemas/probes.schema.json",
+  "schema": "llmdoc.probes/v1",
+  "concept": [
+    {
+      "query": "最小充分 语义路由图",
+      "expectOwner": "architecture.mdx",
+      "maxRank": 1
+    },
+    {
+      "query": "startup preload 外部源 故障隔离",
+      "expectOwner": "cli-runtime/state-and-validation.mdx",
+      "maxRank": 1
+    },
+    {
+      "query": "CJK bigram 检索 公开输出语言",
+      "expectOwner": "cli-runtime/retrieval-and-mutation.mdx",
+      "maxRank": 1
+    },
+    {
+      "query": "Antigravity Codex 插件同步 生命周期 hook",
+      "expectOwner": "plugin-packaging/claude-and-codex.mdx",
+      "maxRank": 1
+    },
+    {
+      "query": "dream 离线巩固 Harness cron 博尔赫斯",
+      "expectOwner": "workflows/prune-and-upgrade.mdx",
+      "maxRank": 1
+    },
+    {
+      "query": "telemetry access.jsonl fail-open eval 路由回归",
+      "expectOwner": "cli-runtime/retrieval-and-mutation.mdx",
+      "maxRank": 2
+    },
+    {
+      "query": "symlink",
+      "expectOwner": "cli-runtime/retrieval-and-mutation.mdx",
+      "maxRank": 1
+    },
+    {
+      "query": "version bump",
+      "expectOwner": "plugin-packaging/development-and-release.mdx",
+      "maxRank": 1
+    }
+  ],
+  "file": [
+    {
+      "path": "cli/src/commands/hook.ts",
+      "expectOwner": "cli-runtime/state-and-validation.mdx"
+    },
+    {
+      "path": "cli/src/commands/search.ts",
+      "expectOwner": "cli-runtime/retrieval-and-mutation.mdx"
+    },
+    {
+      "path": "cli/src/commands/dream.ts",
+      "expectOwner": "workflows/prune-and-upgrade.mdx"
+    },
+    {
+      "path": "cli/src/commands/eval.ts",
+      "expectOwner": "cli-runtime/retrieval-and-mutation.mdx"
+    },
+    {
+      "path": "cli/src/lib/telemetry.ts",
+      "expectOwner": "cli-runtime/retrieval-and-mutation.mdx"
+    },
+    {
+      "path": "cli/schemas/probes.schema.json",
+      "expectOwner": "cli-runtime/state-and-validation.mdx"
+    },
+    {
+      "path": "scripts/sync-antigravity-plugin.mjs",
+      "expectOwner": "plugin-packaging/development-and-release.mdx"
+    },
+    {
+      "path": "website/src/pages/schemas/probes.schema.json.ts",
+      "expectOwner": "website/product-and-deployment.mdx",
+      "expectRequires": [
+        "architecture.mdx",
+        "cli-runtime/retrieval-and-mutation.mdx",
+        "workflows/prune-and-upgrade.mdx"
+      ]
+    }
+  ],
+  "negative": [
+    {
+      "path": "scripts/check-prompt-budget.mjs",
+      "forbidOwner": "cli-runtime/retrieval-and-mutation.mdx"
+    },
+    {
+      "path": "cli/src/commands/search.ts",
+      "forbidOwner": "website/product-and-deployment.mdx"
+    },
+    {
+      "path": "cli/src/commands/dream.ts",
+      "forbidOwner": "workflows/init-and-update.mdx"
+    }
+  ]
+}

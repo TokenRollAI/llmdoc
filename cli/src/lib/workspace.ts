@@ -8,10 +8,10 @@ import { CliError } from "./errors.js";
 import { estimateTokens, extractCodeRefs, extractLinks, extractTitle, resolveDocLink, stripMarkdownLiterals, validateCodeRefTags } from "./markdown.js";
 import { assertDocKindMatchesShape, parseDocTargetShape } from "./doc-shape.js";
 import { normalizeRepoRelativePath, repoPath, resolveInsideRoot } from "./fs.js";
-import { gitCommitExists, isShallowRepository } from "./git.js";
+import { gitCommitExists, isShallowRepository, listGitDeletedLlmdocPaths } from "./git.js";
 import { matchesCodePathPattern } from "./search.js";
 import { validateDocFrontmatter, validateMeta } from "./schema.js";
-import { LLMDOC_CONFIG_FILENAME, LLMDOC_LOCAL_CONFIG_FILENAME, loadLlmdocConfig } from "./config.js";
+import { computeLocalPreloadBudget, LLMDOC_CONFIG_FILENAME, LLMDOC_LOCAL_CONFIG_FILENAME, loadLlmdocConfig } from "./config.js";
 import { parseYamlFrontmatter } from "./frontmatter.js";
 import { isSourceRef, parseSourceDocId } from "./source-id.js";
 import { loadSourcesReadOnly } from "./sources.js";
@@ -451,6 +451,16 @@ export function validateWorkspace(workspace: WorkspaceData): ValidationIssue[] {
     }
   }
 
+  const localPreloadBudget = computeLocalPreloadBudget(workspace.llmdocConfig, workspace.documentsByLlmdocPath);
+  if (localPreloadBudget.exceedsBudget) {
+    issues.push({
+      severity: "warning",
+      code: "config.startup.preload.budget-exceeded",
+      path: workspace.llmdocConfig.preloadBudgetSourceFile ?? LLMDOC_CONFIG_FILENAME,
+      message: `Local startup.preload totals ~${localPreloadBudget.totalEstimatedTokens} tokens, exceeding the soft budget of ${localPreloadBudget.budgetTokens} tokens. Consider removing less-frequent documents from startup.preload so they stay on progressive description/tree disclosure (or raise startup.preloadBudgetTokens).`
+    });
+  }
+
   if (workspace.llmdocConfig.localConfigExists && isGitTrackedFile(workspace.rootDir, LLMDOC_LOCAL_CONFIG_FILENAME)) {
     issues.push({
       severity: "warning",
@@ -487,6 +497,7 @@ export function validateWorkspace(workspace: WorkspaceData): ValidationIssue[] {
     }
     const metaPaths = Object.keys(workspace.meta.documents).sort();
     const docPaths = [...seenDocPaths].sort();
+    const gitDeletedDocs = listGitDeletedLlmdocPaths(workspace.rootDir);
 
     for (const docPath of docPaths) {
       if (!(docPath in workspace.meta.documents)) {
@@ -501,12 +512,21 @@ export function validateWorkspace(workspace: WorkspaceData): ValidationIssue[] {
 
     for (const metaPath of metaPaths) {
       if (!seenDocPaths.has(metaPath) && !workspace.unparsedDocPaths?.has(metaPath)) {
-        issues.push({
-          severity: "error",
-          code: "meta.entry.orphaned",
-          path: `llmdoc/${metaPath}`,
-          message: "meta.json contains an orphan documents entry."
-        });
+        if (gitDeletedDocs.has(metaPath)) {
+          issues.push({
+            severity: "warning",
+            code: "meta.entry.pending-removal",
+            path: `llmdoc/${metaPath}`,
+            message: "Document was deleted in Git; finalize with `llmdoc commit` to remove its ledger entry."
+          });
+        } else {
+          issues.push({
+            severity: "error",
+            code: "meta.entry.orphaned",
+            path: `llmdoc/${metaPath}`,
+            message: "meta.json contains an orphan documents entry."
+          });
+        }
       }
       const revision = workspace.meta.documents[metaPath]?.validatedRevision;
       if (revision && !gitCommitExists(workspace.rootDir, revision)) {
@@ -609,6 +629,7 @@ function validateCodePathPattern(
 }
 
 function globMatchesExistingFile(rootDir: string, staticPrefixPath: string, pattern: string): boolean {
+  const rootRealPath = fs.realpathSync(rootDir);
   const pending = [staticPrefixPath];
 
   while (pending.length > 0) {
@@ -618,7 +639,7 @@ function globMatchesExistingFile(rootDir: string, staticPrefixPath: string, patt
       continue;
     }
     if (stat.isFile()) {
-      if (matchesCodePathPattern(pattern, repoPath(rootDir, currentPath))) {
+      if (matchesCodePathPattern(pattern, repoPath(rootRealPath, currentPath))) {
         return true;
       }
       continue;

@@ -15,7 +15,9 @@ code:
     - cli/src/lib/git.ts
     - cli/src/lib/output-schema.ts
     - cli/src/lib/repository-health.ts
+    - cli/src/lib/routing.ts
     - cli/src/lib/schema.ts
+    - cli/src/lib/telemetry.ts
     - cli/src/lib/viewer-state.ts
     - cli/src/commands/validate.ts
     - cli/src/commands/init-state.ts
@@ -24,6 +26,7 @@ code:
     - cli/src/commands/fingerprint.ts
     - cli/src/commands/hook.ts
     - cli/tests/cli.test.ts
+    - cli/tests/memory-evolution.test.ts
     - cli/tests/sources-core.test.ts
     - cli/tests/sources-cli.test.ts
     - cli/tests/viewer-state.test.ts
@@ -33,7 +36,9 @@ code:
     - cli/schemas/doc-frontmatter.schema.json
     - cli/schemas/meta.schema.json
     - cli/schemas/output.schema.json
+    - cli/schemas/probes.schema.json
     - llmdoc.config.json
+    - llmdoc.probes.json
 ---
 
 # 状态面与校验面
@@ -58,20 +63,20 @@ code:
 
 `startup.remindSkill` 默认为 `true`，只有显式设为 `false` 才关闭默认 guidance；`startup.preload` 按声明顺序列出本地精确 `.mdx` ID（可省略 `llmdoc/` 前缀）或已声明的 `@<alias>/<path>`。JSON 或 schema 无效时无法保留字段意图，hook 回到默认 reminder 并跳过 preload；schema 有效而本地 preload 路径无效或缺失时跳过整组 preload，仍保留 `remindSkill`；外部 preload 则逐条降级跳过并受单条体积上限保护。规范化后等价的重复项则 warning、去重并继续，不把写法别名升级成阻塞错误。
 
-冷 SessionStart 按序直接注入完整正文，不设置本地 llmdoc 字符或 token 预算；末尾 completion marker 永远位于已跳过项清单之后，并区分完整注入与部分跳过，只有完整 marker 可见时 Agent 才能跳过重复 `search`/`show`。compact 重入只列出配置文档 ID，不再次注入正文，避免刚压缩的上下文被固定 startup pack 立即填回。
+冷 SessionStart 按序直接注入完整正文，并对本地 preload 施加软预算告警（`startup.preloadBudgetTokens`，默认 4000 tokens，`validate` 与冷启动超限时仅 warning 不截断，鼓励将低频项移出 preload 退回既有 `description`/`tree` 渐进披露）；末尾 completion marker 永远位于已跳过项清单之后，并区分完整注入与部分跳过，只有完整 marker 可见时 Agent 才能跳过重复 `search`/`show`。compact 重入只列出配置文档 ID，不再次注入正文，避免刚压缩的上下文被固定 startup pack 立即填回。
 
 ## Revision 与影响语义
 
-每篇文档以自己的 `validatedRevision` 为首选锚点，缺失时才回落到 baseline。revision 必须是真实 git commit；worktree 的 staged、unstaged、untracked 变化只产生 dirty 信号，绝不伪造“工作树 revision”。缺失、不可达的 revision 会保守地触发 deep review。
+每篇文档以自己的 `validatedRevision` 为首选锚点（并可记录独立的 `verifiedAt` 核验时间，供无代码变更的热点文档复核更新年龄），缺失时才回落到 baseline。revision 必须是真实 git commit；worktree 的 staged、unstaged、untracked 变化只产生 dirty 信号，绝不伪造“工作树 revision”。缺失、不可达的 revision 会保守地触发 deep review。
 
 `delta` 先用 `code.paths` 找直接受影响文档，再沿 `relations.requires` 反向扩展一跳为 needs-review。未映射路径、反向复核、影响过广、dirty 关联代码或失效 revision 会把建议模式抬到 deep。命中表示必须复核，不表示正文必须变化。
 
-revision 推进前必须确认 Git 可推进且目标 owner 的关联实现无 dirty；全量推进要求所有实现表面 clean。正文仍成立的 owner 只刷新有效性锚点。
+revision 推进前必须确认 Git 可推进且目标 owner 的关联实现无 dirty；全量推进及 `--refresh-convergence` 全库快照刷新要求所有已映射实现表面 clean。正文仍成立的 owner 只刷新有效性锚点与核验时间。
 
 `status` 与 Viewer 共用 repository health 判定：原始 commits-behind 保留为 Git 历史可观测值，知识陈旧度只计其中触碰 implementation surface 的 relevant commit。behind 全为 metadata-only 时仍是 knowledge-clean，不能直接把 `behindHead > 0` 渲染成 stale；无法可靠计算 relevant 数量时必须保持 unknown/degraded，而不是乐观判 fresh。fingerprint 之后由 CLI 自己创建的纯 `llmdoc/meta.json` follow-up 因此不代表知识再次过期，重复收尾应成为 no-op。
 
 ## Hook 信号边界
 
-hook 只读且 fail-open。SessionStart 遇到配置问题时保留基础状态信号与校验指引，并按 schema 是否仍可解释字段采用上述分级降级；状态或配置读取异常也不能阻塞宿主会话。
+hook 对受追踪仓库文件只读且全程 fail-open（冷启动仅在 `.llmdoc-tmp/telemetry/access.jsonl` 已被 Git 忽略且未被追踪时追加本地遥测）。SessionStart 遇到配置问题时保留基础状态信号与校验指引，并按 schema 是否仍可解释字段采用上述分级降级；状态或配置读取异常也不能阻塞宿主会话。
 
-代码更新信号来自过滤后的 impact/unmapped 路径；`llmdoc.config.json` 属于知识控制面，与 `llmdoc/**`、临时目录和 ignore 命中项一样，不制造 implementation delta、unmapped 或 relevant-commit 陈旧信号。pending reflection 候选另行计数，即使没有代码 delta 也能提示 reflection update。compact 只延续候选标识和必要 `LLMDOC_STATE`，不复制 transcript。
+代码更新信号来自过滤后的 impact/unmapped 路径；`llmdoc.config.json`、`llmdoc.config.local.json` 与 `llmdoc.probes.json` 均属于知识控制面，与 `llmdoc/**`、临时目录（含 `.llmdoc-tmp/telemetry/access.jsonl`）和 ignore 命中项一样，不制造 implementation delta、unmapped 或 relevant-commit 陈旧信号。pending reflection 候选另行计数，即使没有代码 delta 也能提示 reflection update。compact 只延续候选标识和必要 `LLMDOC_STATE`，不复制 transcript。

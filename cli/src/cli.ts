@@ -17,6 +17,8 @@ import { runDelta } from "./commands/delta.js";
 import { runFingerprint } from "./commands/fingerprint.js";
 import { runHook } from "./commands/hook.js";
 import { runPrune } from "./commands/prune.js";
+import { runDream } from "./commands/dream.js";
+import { runEval } from "./commands/eval.js";
 import { parseAndValidateJsonString, stringifyValidatedOutput, type OutputSchemaName } from "./lib/output-schema.js";
 import { packageRootFromImport } from "./lib/package-root.js";
 import { refreshGitSources } from "./lib/sources.js";
@@ -68,9 +70,9 @@ export async function runCli(argv: string[], cwd = process.cwd(), stdin = ""): P
       "",
       "Quick reference by purpose:",
       "  Retrieval (read-only)  tree → index / search / context → show",
-      "  State diagnostics      status · delta · validate",
+      "  State diagnostics      status · delta · validate · eval",
       "  Structural mutation    new · adopt · mv · fingerprint · init-state · commit",
-      "  Maintenance            prune · upgrade",
+      "  Maintenance            dream · prune · upgrade",
       "  Integration            hook · serve",
       "",
       "Common examples:",
@@ -213,6 +215,8 @@ export async function runCli(argv: string[], cwd = process.cwd(), stdin = ""): P
     .option("-m, --message <message>", "docs commit message")
     .option("--all", "fingerprint every document and advance the baseline")
     .option("--verified <paths...>", "refresh validatedRevision for reviewed documents whose bodies did not change")
+    .option("--refresh-convergence", "refresh the convergence snapshot in meta.json after validated prune or dream")
+    .option("--convergence-source <source>", "convergence refresh source: prune | dream (default: prune)")
     .option("--no-verify", "pass --no-verify through to git commit")
     .action(async (commandOptions) => {
       const { runCommit } = await import("./commands/commit.js");
@@ -226,6 +230,8 @@ export async function runCli(argv: string[], cwd = process.cwd(), stdin = ""): P
             message: commandOptions.message,
             all: commandOptions.all,
             verified: commandOptions.verified,
+            refreshConvergence: Boolean(commandOptions.refreshConvergence),
+            convergenceSource: commandOptions.convergenceSource,
             noVerify: commandOptions.verify === false
           }),
           globalOptions.json
@@ -286,6 +292,57 @@ export async function runCli(argv: string[], cwd = process.cwd(), stdin = ""): P
     .action((commandOptions) => {
       const rootDir = findProjectRoot(cwd);
       output.push(writeOutput("prune", runPrune({ ...globalOptions, cwd: rootDir, report: commandOptions.report }), globalOptions.json));
+    });
+
+  program
+    .command("dream")
+    .description("output a read-only offline consolidation report (Harness cron friendly)")
+    .option("--report", "output the read-only consolidation report (default)")
+    .option("--check", "exit 0 when quiet and exit 2 when actionable consolidation signals exist")
+    .option("--quiet", "suppress text output in --check mode when quiet")
+    .option("--window-days <days>", "telemetry lookback window in days", parseInteger)
+    .option("--stale-days <days>", "days since last verification before hot docs need review", parseInteger)
+    .option("--hot-threshold <count>", "minimum reads/preloads within the window to classify as hot", parseInteger)
+    .action((commandOptions) => {
+      let rootDir: string;
+      try {
+        rootDir = findProjectRoot(cwd);
+      } catch (error) {
+        if (error instanceof CliError) {
+          // Keep exit code 2 exclusive to actionable --check results so Harness cron distinguishes missing repos from work.
+          throw new CliError(error.message, 1);
+        }
+        throw error;
+      }
+      const result = runDream({
+        ...globalOptions,
+        cwd: rootDir,
+        report: commandOptions.report,
+        check: Boolean(commandOptions.check),
+        quiet: Boolean(commandOptions.quiet),
+        windowDays: commandOptions.windowDays,
+        staleDays: commandOptions.staleDays,
+        hotThreshold: commandOptions.hotThreshold
+      });
+      exitCode = result.exitCode;
+      if (typeof result.output !== "string" || result.output.length > 0 || globalOptions.json) {
+        output.push(writeOutput("dream", result.output, globalOptions.json));
+      }
+    });
+
+  program
+    .command("eval")
+    .description("run deterministic Context Floor routing probes from llmdoc.probes.json")
+    .option("--file <path>", "path to a probes JSON file relative to the repository root")
+    .action((commandOptions) => {
+      const rootDir = findProjectRoot(cwd);
+      const result = runEval({
+        ...globalOptions,
+        cwd: rootDir,
+        file: commandOptions.file
+      });
+      exitCode = result.exitCode;
+      output.push(writeOutput("eval", result.output, globalOptions.json));
     });
 
   program
@@ -372,8 +429,12 @@ function writeOutput(schemaName: OutputSchemaName, value: unknown, expectJson = 
 }
 
 function parseInteger(input: string): number {
-  const value = Number.parseInt(input, 10);
-  if (Number.isNaN(value) || value <= 0) {
+  const trimmed = input.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    throw new CliError(`Invalid integer: ${input}`);
+  }
+  const value = Number.parseInt(trimmed, 10);
+  if (!Number.isSafeInteger(value) || value <= 0) {
     throw new CliError(`Invalid integer: ${input}`);
   }
   return value;

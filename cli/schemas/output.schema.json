@@ -1205,6 +1205,261 @@
         },
         "baselineAdvanced": {
           "type": "boolean"
+        },
+        "convergenceRefreshed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "dream": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "actionable",
+        "writable",
+        "windowDays",
+        "staleDays",
+        "hotThreshold",
+        "telemetryEvents",
+        "reasons",
+        "hotStaleDocs",
+        "reflectionClusters",
+        "searchBlindSpots",
+        "unmappedProbes",
+        "preload",
+        "borgesRiskDocs",
+        "growth"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["quiet", "actionable"]
+        },
+        "actionable": {
+          "type": "boolean"
+        },
+        "writable": {
+          "type": "boolean",
+          "const": false
+        },
+        "windowDays": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "staleDays": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hotThreshold": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "telemetryEvents": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reasons": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "hotStaleDocs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "activeReads",
+              "preloadCount",
+              "totalTouches",
+              "daysSinceValidated",
+              "validatedRevision",
+              "reason"
+            ],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "activeReads": { "type": "integer", "minimum": 0 },
+              "preloadCount": { "type": "integer", "minimum": 0 },
+              "totalTouches": { "type": "integer", "minimum": 0 },
+              "daysSinceValidated": { "type": ["integer", "null"] },
+              "validatedRevision": { "type": ["string", "null"] },
+              "reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "reflectionClusters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "targetDoc", "scope", "count", "candidates"],
+            "properties": {
+              "key": { "type": "string", "minLength": 1 },
+              "targetDoc": { "type": ["string", "null"] },
+              "scope": { "type": ["string", "null"] },
+              "count": { "type": "integer", "minimum": 1 },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["path", "title", "trigger", "confidence", "createdAt"],
+                  "properties": {
+                    "path": { "type": "string", "minLength": 1 },
+                    "title": { "type": "string", "minLength": 1 },
+                    "trigger": { "type": "string", "minLength": 1 },
+                    "confidence": { "type": "string", "minLength": 1 },
+                    "createdAt": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "searchBlindSpots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["query", "occurrences", "zeroHitCount", "bigramFallbackCount", "lastSeenAt"],
+            "properties": {
+              "query": { "type": "string", "minLength": 1 },
+              "occurrences": { "type": "integer", "minimum": 1 },
+              "zeroHitCount": { "type": "integer", "minimum": 0 },
+              "bigramFallbackCount": { "type": "integer", "minimum": 0 },
+              "lastSeenAt": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "unmappedProbes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["filePath", "occurrences", "lastSeenAt"],
+            "properties": {
+              "filePath": { "type": "string", "minLength": 1 },
+              "occurrences": { "type": "integer", "minimum": 1 },
+              "lastSeenAt": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "preload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "totalEstimatedTokens",
+            "budgetTokens",
+            "exceedsBudget",
+            "configured",
+            "promoteCandidates",
+            "demoteCandidates"
+          ],
+          "properties": {
+            "totalEstimatedTokens": { "type": "integer", "minimum": 0 },
+            "budgetTokens": { "type": "integer", "minimum": 1 },
+            "exceedsBudget": { "type": "boolean" },
+            "configured": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "promoteCandidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path", "showCount", "estimatedTokens", "reason"],
+                "properties": {
+                  "path": { "type": "string", "minLength": 1 },
+                  "showCount": { "type": "integer", "minimum": 1 },
+                  "estimatedTokens": { "type": "integer", "minimum": 0 },
+                  "reason": { "type": "string", "minLength": 1 }
+                }
+              }
+            },
+            "demoteCandidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path", "activeReads", "estimatedTokens", "reason"],
+                "properties": {
+                  "path": { "type": "string", "minLength": 1 },
+                  "activeReads": { "type": "integer", "minimum": 0 },
+                  "estimatedTokens": { "type": "integer", "minimum": 0 },
+                  "reason": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          }
+        },
+        "borgesRiskDocs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "docTokens", "mappedSourceTokens", "mappedFileCount", "ratio"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "docTokens": { "type": "integer", "minimum": 0 },
+              "mappedSourceTokens": { "type": "integer", "minimum": 1 },
+              "mappedFileCount": { "type": "integer", "minimum": 1 },
+              "ratio": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "growth": {
+          "$ref": "#/$defs/growth"
+        }
+      }
+    },
+    "eval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "ok", "file", "total", "passed", "failed", "results"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["pass", "fail", "no_probes"]
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "target", "expected", "passed", "actual"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["concept", "file", "negative"]
+              },
+              "target": { "type": "string", "minLength": 1 },
+              "expected": { "type": "string", "minLength": 1 },
+              "passed": { "type": "boolean" },
+              "actual": { "type": "string", "minLength": 1 },
+              "reason": { "type": "string", "minLength": 1 }
+            }
+          }
         }
       }
     }

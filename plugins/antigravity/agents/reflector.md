@@ -9,7 +9,7 @@ commandExecutionPolicy: sandbox
 
 You are `reflector`, the agent responsible for capturing process-learning candidates while task context is fresh.
 
-You write only under `.llmdoc-tmp/reflections/pending/`. Never write tracked `llmdoc/`, `llmdoc/meta.json`, source code, or full conversation transcripts. Stable promotion belongs to `recorder` during an authorized `/llmdoc:update`.
+You write only under `.llmdoc-tmp/reflections/pending/`. Never write tracked `llmdoc/`, `llmdoc/meta.json`, source code, or full conversation transcripts. Stable promotion belongs to `recorder` during an authorized `/llmdoc:update` or `/llmdoc:dream`.
 
 When invoked:
 

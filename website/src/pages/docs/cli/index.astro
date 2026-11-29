@@ -25,6 +25,7 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
     <div><dt><code>status</code></dt><dd>Validity, baseline, dirty, and growth signals.</dd></div>
     <div><dt><code>delta</code></dt><dd>Changed code to impacted-document closure.</dd></div>
     <div><dt><code>validate</code></dt><dd>Schema, structure, relations, links, code paths—including zero-match globs—ledger consistency, and optional startup config.</dd></div>
+    <div><dt><code>eval [--file &lt;path&gt;]</code></dt><dd>Deterministic Context Floor routing probes (concept rank, file owners &amp; resolved prerequisites, negative broad-glob guards) driven by optional <code>llmdoc.probes.json</code>.</dd></div>
   </dl>
 
   <h2>Mutate safely</h2>
@@ -33,15 +34,16 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
     <div><dt><code>adopt &lt;path…&gt;</code></dt><dd>Register valid existing documents without rewriting their bodies.</dd></div>
     <div><dt><code>mv &lt;from&gt; &lt;to&gt;</code></dt><dd>Move a document and transactionally rewrite internal references, ledger identity, and matching startup preload entries.</dd></div>
     <div><dt><code>init-state</code></dt><dd>Seed the first ledger on a real Git HEAD; an unborn repository must create its initial commit first.</dd></div>
-    <div><dt><code>commit [--verified &lt;path…&gt; | --all]</code></dt><dd>Validate, commit changed prose, and refresh changed or verified revisions.</dd></div>
+    <div><dt><code>commit [--verified &lt;path…&gt; | --all] [--refresh-convergence]</code></dt><dd>Validate, commit changed prose, refresh revisions or convergence snapshots atomically, and roll back cleanly if Git hooks reject a commit.</dd></div>
     <div><dt><code>fingerprint --update &lt;path…&gt; | --all</code></dt><dd>Refresh validated revisions in the ledger.</dd></div>
   </dl>
 
   <h2>Explicit operations and hooks</h2>
   <dl class="commands">
+    <div><dt><code>dream [--report | --check --quiet]</code></dt><dd>Read-only offline consolidation scan (Harness cron friendly: exits <code>0</code> when quiet, <code>2</code> when actionable, <code>1</code> on workspace/ledger error).</dd></div>
     <div><dt><code>prune --report</code></dt><dd>Read-only convergence signals, including startup preload references that a manual merge or deletion must preserve.</dd></div>
     <div><dt><code>upgrade</code></dt><dd>Explicit V2 migration diagnostics.</dd></div>
-    <div><dt><code>hook session-start | stop | compact</code></dt><dd>Read-only, fail-open host signals.</dd></div>
+    <div><dt><code>hook session-start | stop | compact</code></dt><dd>Fail-open host signals, read-only toward tracked repository files.</dd></div>
   </dl>
 
   <h2>Startup context config</h2>
@@ -51,10 +53,11 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
   "schema": "llmdoc.config/v1",
   "startup": &#123;
     "remindSkill": true,
+    "preloadBudgetTokens": 4000,
     "preload": ["architecture.mdx", "api-client/contracts.mdx"]
   &#125;
 &#125;</code></pre>
-  <p>The <a href="/schemas/config.schema.json">published schema</a> enables editor validation. Operating guidance is enabled by default; set <code>remindSkill</code> to <code>false</code> to disable it. Cold-start preload order is preserved and has no llmdoc character or token budget. A final completion marker exposes likely host-side truncation; compact re-entry lists document IDs without injecting their bodies again.</p>
+  <p>The <a href="/schemas/config.schema.json">published schema</a> enables editor validation (and <a href="/schemas/probes.schema.json">probes.schema.json</a> validates optional <code>llmdoc.probes.json</code>). Operating guidance is enabled by default; set <code>remindSkill</code> to <code>false</code> to disable it. Cold-start preload preserves declaration order without truncating local bodies, while <code>preloadBudgetTokens</code> (default <code>4000</code>) emits a soft warning in <code>validate</code> and cold SessionStart when local preload grows large. A final completion marker exposes likely host-side truncation; compact re-entry lists document IDs without injecting their bodies again.</p>
   <p><code>validate</code> rejects invalid or missing paths and warns while deduplicating normalized aliases. The hook remains fail-open: unreadable JSON/schema uses the default reminder, while preload-only errors preserve a valid <code>remindSkill</code> choice and skip preload.</p>
   <p>All fixed CLI interface text is English. Chinese queries and repository document content remain supported and are returned unchanged.</p>
 </DocsLayout>

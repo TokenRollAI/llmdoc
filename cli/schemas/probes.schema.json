@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://llmdoc.tokenroll.ai/schemas/probes.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "type": "string",
+      "const": "llmdoc.probes/v1"
+    },
+    "concept": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["query", "expectOwner"],
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expectOwner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxRank": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "allowFallback": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "default": []
+    },
+    "file": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "expectOwner"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expectOwner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expectRequires": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "default": []
+          }
+        }
+      },
+      "default": []
+    },
+    "negative": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "forbidOwner"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "forbidOwner": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "default": []
+    }
+  }
+}

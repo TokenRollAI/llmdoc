@@ -34,6 +34,10 @@
           "validatedRevision": {
             "type": ["string", "null"],
             "minLength": 1
+          },
+          "verifiedAt": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
           }
         }
       }
@@ -49,7 +53,7 @@
         },
         "source": {
           "type": "string",
-          "enum": ["init", "prune"]
+          "enum": ["init", "prune", "dream"]
         },
         "documentCount": {
           "type": "integer",
