@@ -1,39 +1,47 @@
 {
   "schema": "llmdoc.meta/v3",
   "baseline": {
-    "revision": "2e291d8e2d02d3ba7152f1736ead89766d6af94d",
-    "verifiedAt": "2026-11-25T04:42:45.450Z"
+    "revision": "8dec2222ca3587484e007c7eac836fe9b401d6f9",
+    "verifiedAt": "2026-11-29T01:45:50.297Z"
   },
   "documents": {
     "architecture.mdx": {
-      "validatedRevision": "2e291d8e2d02d3ba7152f1736ead89766d6af94d"
+      "validatedRevision": "8dec2222ca3587484e007c7eac836fe9b401d6f9",
+      "verifiedAt": "2026-11-29T01:45:50.297Z"
     },
     "cli-runtime/state-and-validation.mdx": {
-      "validatedRevision": "2e291d8e2d02d3ba7152f1736ead89766d6af94d"
+      "validatedRevision": "8dec2222ca3587484e007c7eac836fe9b401d6f9",
+      "verifiedAt": "2026-11-29T01:45:50.297Z"
     },
     "cli-runtime/retrieval-and-mutation.mdx": {
-      "validatedRevision": "2e291d8e2d02d3ba7152f1736ead89766d6af94d"
+      "validatedRevision": "8dec2222ca3587484e007c7eac836fe9b401d6f9",
+      "verifiedAt": "2026-11-29T01:45:50.297Z"
     },
     "plugin-packaging/claude-and-codex.mdx": {
-      "validatedRevision": "2e291d8e2d02d3ba7152f1736ead89766d6af94d"
+      "validatedRevision": "8dec2222ca3587484e007c7eac836fe9b401d6f9",
+      "verifiedAt": "2026-11-29T01:45:50.297Z"
     },
     "plugin-packaging/development-and-release.mdx": {
-      "validatedRevision": "2e291d8e2d02d3ba7152f1736ead89766d6af94d"
+      "validatedRevision": "8dec2222ca3587484e007c7eac836fe9b401d6f9",
+      "verifiedAt": "2026-11-29T01:45:50.297Z"
     },
     "workflows/init-and-update.mdx": {
-      "validatedRevision": "2e291d8e2d02d3ba7152f1736ead89766d6af94d"
+      "validatedRevision": "8dec2222ca3587484e007c7eac836fe9b401d6f9",
+      "verifiedAt": "2026-11-29T01:45:50.297Z"
     },
     "workflows/prune-and-upgrade.mdx": {
-      "validatedRevision": "2e291d8e2d02d3ba7152f1736ead89766d6af94d"
+      "validatedRevision": "8dec2222ca3587484e007c7eac836fe9b401d6f9",
+      "verifiedAt": "2026-11-29T01:45:50.297Z"
     },
     "website/product-and-deployment.mdx": {
-      "validatedRevision": "2e291d8e2d02d3ba7152f1736ead89766d6af94d"
+      "validatedRevision": "8dec2222ca3587484e007c7eac836fe9b401d6f9",
+      "verifiedAt": "2026-11-29T01:45:50.297Z"
     }
   },
   "convergence": {
-    "capturedAt": "2026-08-24T08:46:26Z",
-    "source": "init",
-    "documentCount": 7,
-    "totalEstimatedTokens": 2003
+    "capturedAt": "2026-11-29T01:45:50.297Z",
+    "source": "dream",
+    "documentCount": 8,
+    "totalEstimatedTokens": 3931
   }
 }
