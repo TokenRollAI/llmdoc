@@ -42,10 +42,10 @@ export interface MetaLedger {
     revision: string;
     verifiedAt: string;
   };
-  documents: Record<string, { validatedRevision: string | null }>;
+  documents: Record<string, { validatedRevision: string | null; verifiedAt?: string }>;
   convergence: {
     capturedAt: string;
-    source: "init" | "prune";
+    source: "init" | "prune" | "dream";
     documentCount: number;
     totalEstimatedTokens: number;
   };
@@ -73,6 +73,7 @@ export interface LlmdocConfig {
   startup?: {
     remindSkill?: boolean;
     preload?: string[];
+    preloadBudgetTokens?: number;
   };
 }
 
@@ -85,7 +86,9 @@ export interface PreloadEntry {
 
 export interface LoadedLlmdocConfig {
   exists: boolean;
+  sharedConfigExists?: boolean;
   localConfigExists?: boolean;
+  preloadBudgetSourceFile?: string;
   schemaVersion: 1 | 2 | null;
   config: LlmdocConfig | null;
   preloadPaths: string[];

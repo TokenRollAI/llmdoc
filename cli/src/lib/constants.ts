@@ -4,8 +4,22 @@ export const DEFAULT_LIMIT = 50;
 export const DOC_LINE_WARNING_LIMIT = 150;
 export const CACHE_DIR = ".llmdoc-tmp/cache";
 export const SEARCH_CACHE_FILE = "search-index.json";
+export const TELEMETRY_DIR = ".llmdoc-tmp/telemetry";
+export const TELEMETRY_ACCESS_FILE = "access.jsonl";
+export const TELEMETRY_MAX_BYTES = 512 * 1024;
+export const TELEMETRY_KEEP_RECORDS = 2000;
 export const FRAGMENT_TOKEN_THRESHOLD = 180;
 export const DUPLICATE_SIMILARITY_THRESHOLD = 0.72;
+
+export const DEFAULT_LOCAL_PRELOAD_BUDGET_TOKENS = 4000;
+export const DEFAULT_DREAM_WINDOW_DAYS = 14;
+export const DEFAULT_DREAM_STALE_DAYS = 14;
+export const DEFAULT_DREAM_HOT_THRESHOLD = 3;
+export const DEFAULT_DREAM_MIN_BLIND_SPOT_OCCURRENCES = 2;
+export const DEFAULT_DREAM_MIN_UNMAPPED_PROBE_OCCURRENCES = 2;
+export const BORGES_RATIO_WARNING_THRESHOLD = 0.6;
+export const BORGES_MIN_DOC_TOKENS = 250;
+export const LLMDOC_PROBES_FILENAME = "llmdoc.probes.json";
 
 export const DEFAULT_SOURCE_REFRESH = "24h";
 export const DEFAULT_SOURCE_REFRESH_MS = 24 * 60 * 60 * 1000;

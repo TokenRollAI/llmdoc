@@ -43,7 +43,7 @@ function compareTree(source, mirror) {
   }
 }
 const skills = path.join(plugin, "skills");
-assert.deepEqual(entries(skills), ["init", "llmdoc", "prune", "update", "upgrade"]);
+assert.deepEqual(entries(skills), ["dream", "init", "llmdoc", "prune", "update", "upgrade"]);
 compareTree(path.join(root, "skills"), skills);
 
 const agents = path.join(plugin, "agents");

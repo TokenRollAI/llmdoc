@@ -94,12 +94,14 @@ flowchart LR
 - **Runtime CLI** 负责检索和确定性操作，直接或由 workflow 通过 scoped npx
   命令调用。
 
-四条 workflow 不是四个等价的 CLI 命令：
+各条 workflow 并不是等价的 CLI 命令：
 
 - `init` 在仓库没有 llmdoc 时创建一小组高价值 V3 知识。
 - `update` 对受影响知识做语义复核；仍然成立的文档可以标记为已验证，无需制造
   正文改动。
 - `prune` 收敛重复、碎片化或可低成本重建的知识；CLI 只提供只读报告。
+- `dream` 负责离线巩固（无代码 diff 热点文档复核、跨会话反思聚类、检索盲区修复与
+  startup preload 调优）；配合外部 Harness cron 用 `dream --check --quiet` 门控触发。
 - `upgrade` 迁移 legacy/V2 知识。它只能在用户显式要求时运行，绝不能被主动
   建议或折入其他 workflow。
 
@@ -167,7 +169,8 @@ npx -y @tokenroll/llmdoc serve
   经过 CLI retrieval gate，并委派给 llmdoc roles。默认值为 `true`；显式设为
   `false` 才关闭。
 - `preload` 按顺序列出精确文档 ID，可以带或不带 `llmdoc/` 前缀。冷启动会按
-  声明顺序直接注入完整正文，llmdoc 不设置字符或 token 预算。只有最终完成标记
+  声明顺序直接注入完整本地正文（不截断），`preloadBudgetTokens`（默认 `4000`）
+  提供软预算告警，便于将低频项移出回既有 `tree`/`description` 渐进披露。只有最终完成标记
   可见时才表示宿主提供了完整 preload；若标记缺失，只对缺少的正文执行 `show`。
 - compact 重入只列出配置的文档 ID，不会再次注入完整正文；优先延续
   `LLMDOC_STATE`，确有需要时才重新读取。

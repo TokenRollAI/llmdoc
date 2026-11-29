@@ -1,10 +1,14 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 
 import { DocumentImpact, GitState, MetaLedger, ParsedDocument, WorkspaceData } from "../types.js";
 import { canAdvanceRevisions, gitCommitExists, readChangedPathsSince, readGitState } from "./git.js";
 import { normalizeRepoRelativePath } from "./fs.js";
+import { getDocumentCodePaths, getDocumentRequires } from "./routing.js";
 import { matchesCodePathPattern } from "./search.js";
 import { LLMDOC_CONFIG_FILENAME, LLMDOC_LOCAL_CONFIG_FILENAME } from "./config.js";
+import { LLMDOC_PROBES_FILENAME } from "./constants.js";
 
 export interface ScopeFilter {
   topics: Set<string>;
@@ -206,8 +210,9 @@ export function assertRevisionAdvancePreconditions(input: {
   workspace: WorkspaceData;
   llmdocPaths: string[];
   updateAll: boolean;
+  refreshConvergence?: boolean;
 }): { git: GitState; targetPaths: string[] } {
-  const { workspace, llmdocPaths, updateAll } = input;
+  const { workspace, llmdocPaths, updateAll, refreshConvergence = false } = input;
   if (!workspace.meta) {
     throw new Error("meta.json is missing");
   }
@@ -217,14 +222,17 @@ export function assertRevisionAdvancePreconditions(input: {
     throw new Error(advance.reason);
   }
 
-  const targetPaths = updateAll ? workspace.documents.map((document) => document.llmdocPath) : llmdocPaths;
+  const allDocPaths = workspace.documents.map((document) => document.llmdocPath);
+  const targetPaths = updateAll ? allDocPaths : llmdocPaths;
+  // A full-repo convergence snapshot summarizes every surviving document, so require every mapped owner to be clean.
+  const preflightPaths = updateAll || refreshConvergence ? allDocPaths : llmdocPaths;
   const ignorePatterns = loadIgnorePatterns(workspace.rootDir);
   const dirtyPaths = uniquePaths([...git.stagedPaths, ...git.unstagedPaths, ...git.untrackedPaths]).filter((filePath) =>
     isImplementationSurfacePath(filePath, ignorePatterns)
   );
   // 只有映射到某份文档 code.paths 的 dirty 变更才阻塞推进;
   // 无关的 untracked/dirty 文件不影响 revision 的真实性,不应拦路。
-  const blocked = targetPaths.filter((docPath) => {
+  const blocked = preflightPaths.filter((docPath) => {
     const document = workspace.documentsByLlmdocPath.get(docPath);
     return document ? dirtyPaths.some((filePath) => documentMatchesPath(document, filePath)) : false;
   });
@@ -232,7 +240,9 @@ export function assertRevisionAdvancePreconditions(input: {
     throw new Error(
       updateAll
         ? `A full fingerprint cannot advance while mapped code for these documents is dirty: ${blocked.join(", ")}`
-        : `Cannot advance revisions while mapped code for these documents is dirty: ${blocked.join(", ")}`
+        : refreshConvergence
+          ? `Cannot refresh convergence snapshot while mapped code for these documents is dirty: ${blocked.join(", ")}`
+          : `Cannot advance revisions while mapped code for these documents is dirty: ${blocked.join(", ")}`
     );
   }
   return { git, targetPaths };
@@ -242,10 +252,15 @@ export function updateMetaRevisions(input: {
   workspace: WorkspaceData;
   llmdocPaths: string[];
   updateAll: boolean;
+  refreshConvergenceSource?: "prune" | "dream";
 }): { meta: MetaLedger; updatedPaths: string[] } {
-  const { workspace, updateAll } = input;
-  const { git, targetPaths } = assertRevisionAdvancePreconditions(input);
+  const { workspace, updateAll, refreshConvergenceSource } = input;
+  const { git, targetPaths } = assertRevisionAdvancePreconditions({
+    ...input,
+    refreshConvergence: Boolean(refreshConvergenceSource)
+  });
 
+  const nowIso = new Date().toISOString();
   const nextMeta: MetaLedger = structuredClone(workspace.meta!);
   // 文档已被删除的孤儿 ledger 条目在此顺带清理:
   // recorder 不允许手编辑 meta.json,删除文档后的 ledger 收敛只能由 CLI 完成。
@@ -256,18 +271,49 @@ export function updateMetaRevisions(input: {
   }
   for (const docPath of targetPaths) {
     nextMeta.documents[docPath] = {
-      validatedRevision: git.headRevision!
+      validatedRevision: git.headRevision!,
+      verifiedAt: nowIso
     };
   }
   if (updateAll) {
     nextMeta.baseline.revision = git.headRevision!;
-    nextMeta.baseline.verifiedAt = new Date().toISOString();
+    nextMeta.baseline.verifiedAt = nowIso;
+  }
+  if (refreshConvergenceSource) {
+    nextMeta.convergence = {
+      capturedAt: nowIso,
+      source: refreshConvergenceSource,
+      documentCount: workspace.documents.length,
+      totalEstimatedTokens: workspace.documents.reduce((sum, document) => sum + document.estimatedTokens, 0)
+    };
   }
   return { meta: nextMeta, updatedPaths: targetPaths.slice().sort() };
 }
 
 export function writeMeta(metaPath: string, meta: MetaLedger): void {
-  fs.writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
+  writeFileAtomically(metaPath, Buffer.from(`${JSON.stringify(meta, null, 2)}\n`, "utf8"));
+}
+
+export function writeFileAtomically(targetPath: string, content: Buffer): void {
+  const dir = path.dirname(targetPath);
+  const tempPath = path.join(dir, `.meta.${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString("hex")}.tmp`);
+  const noFollow = fs.constants.O_NOFOLLOW ?? 0;
+  const fd = fs.openSync(tempPath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | noFollow, 0o644);
+  try {
+    fs.writeSync(fd, content, 0, content.length, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  try {
+    fs.renameSync(tempPath, targetPath);
+  } catch (error) {
+    try {
+      fs.unlinkSync(tempPath);
+    } catch {
+      // Ignore cleanup errors.
+    }
+    throw error;
+  }
 }
 
 function applyScope(documents: ParsedDocument[], scope: ScopeFilter | undefined): ParsedDocument[] {
@@ -283,7 +329,7 @@ function applyScope(documents: ParsedDocument[], scope: ScopeFilter | undefined)
 }
 
 function documentMatchesPath(document: ParsedDocument, repoRelativePath: string): boolean {
-  return (document.frontmatter.code?.paths ?? []).some((pattern) => matchesCodePathPattern(pattern, repoRelativePath));
+  return getDocumentCodePaths(document).some((pattern) => matchesCodePathPattern(pattern, repoRelativePath));
 }
 
 function uniquePaths(paths: string[]): string[] {
@@ -334,6 +380,7 @@ export function isImplementationSurfacePath(repoRelativePath: string, ignorePatt
   if (
     repoRelativePath === LLMDOC_CONFIG_FILENAME ||
     repoRelativePath === LLMDOC_LOCAL_CONFIG_FILENAME ||
+    repoRelativePath === LLMDOC_PROBES_FILENAME ||
     repoRelativePath.startsWith("llmdoc/") ||
     repoRelativePath.startsWith(".llmdoc-tmp/")
   ) {
@@ -349,7 +396,7 @@ export function isImplementationSurfacePath(repoRelativePath: string, ignorePatt
 function buildReverseRequires(documents: ParsedDocument[]): Map<string, ParsedDocument[]> {
   const mapping = new Map<string, ParsedDocument[]>();
   for (const document of documents) {
-    for (const requirement of document.frontmatter.relations?.requires ?? []) {
+    for (const requirement of getDocumentRequires(document)) {
       const bucket = mapping.get(requirement) ?? [];
       bucket.push(document);
       mapping.set(requirement, bucket);

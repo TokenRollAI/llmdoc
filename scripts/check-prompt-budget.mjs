@@ -11,6 +11,7 @@ const limits = new Map([
   ["skills/init/SKILL.md", 2_000],
   ["skills/update/SKILL.md", 2_000],
   ["skills/prune/SKILL.md", 2_000],
+  ["skills/dream/SKILL.md", 2_000],
   ["skills/upgrade/SKILL.md", 2_000]
 ]);
 

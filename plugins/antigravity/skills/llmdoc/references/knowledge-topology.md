@@ -222,6 +222,28 @@ Record intentional no-doc decisions and unresolved gaps in the init/update repor
 
 The floor passes when every first-class subsystem has a useful concept route, every documented decision-bearing surface has a precise file route, prerequisites are connected, and all omissions are intentional. Structural `validate` success alone is insufficient.
 
+### 6. Declarative regression probes (`llmdoc.probes.json` + `llmdoc eval`)
+
+For ongoing regression protection without relying on manual probe checklists, repositories may place an optional `llmdoc.probes.json` (`schema: "llmdoc.probes/v1"`) at the repository root (excluded from implementation delta signals like `llmdoc.config.json`):
+
+```json
+{
+  "$schema": "https://llmdoc.tokenroll.ai/schemas/probes.schema.json",
+  "schema": "llmdoc.probes/v1",
+  "concept": [
+    { "query": "retry backoff policy", "expectOwner": "api-client/retry-policy.mdx", "maxRank": 1 }
+  ],
+  "file": [
+    { "path": "src/api/retry.ts", "expectOwner": "api-client/retry-policy.mdx", "expectRequires": ["api-client/error-model.mdx"] }
+  ],
+  "negative": [
+    { "path": "src/api/unrelated-helper.ts", "forbidOwner": "api-client/retry-policy.mdx" }
+  ]
+}
+```
+
+Run `npx -y @tokenroll/llmdoc eval` (or `--json`) after topology updates, `/llmdoc:prune`, or `/llmdoc:dream` to verify concept ranking (rejecting `cjk-bigram-fallback` by default unless `allowFallback: true`), file ownership plus `requires` closure, and negative glob isolation deterministically.
+
 ## Update triage
 
 When `delta` reports an unmapped or newly moved file, classify it before writing:

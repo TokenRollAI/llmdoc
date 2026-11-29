@@ -10,7 +10,7 @@ import type {
   SourceConfig,
   ValidationIssue
 } from "../types.js";
-import { MAX_EXTERNAL_PRELOAD_BYTES } from "./constants.js";
+import { DEFAULT_LOCAL_PRELOAD_BUDGET_TOKENS, MAX_EXTERNAL_PRELOAD_BYTES } from "./constants.js";
 import { normalizeRepoRelativePath, resolveInsideRoot } from "./fs.js";
 import { validateLlmdocConfig } from "./schema.js";
 import { formatDocumentPath, isSourceRef, isValidSourceAlias, normalizeSourceSubdir, parseSourceDocId } from "./source-id.js";
@@ -39,6 +39,7 @@ export function loadLlmdocConfig(
   if (!shared.exists && !local.exists) {
     return {
       exists: false,
+      sharedConfigExists: false,
       localConfigExists: false,
       schemaVersion: null,
       config: null,
@@ -64,6 +65,7 @@ export function loadLlmdocConfig(
   if (!effectiveConfig) {
     return {
       exists: true,
+      sharedConfigExists: shared.exists,
       localConfigExists: local.exists,
       schemaVersion: null,
       config: null,
@@ -174,9 +176,20 @@ export function loadLlmdocConfig(
     });
   }
 
+  const preloadBudgetSourceFile =
+    !shared.exists
+      ? LLMDOC_LOCAL_CONFIG_FILENAME
+      : local.config?.startup?.preloadBudgetTokens !== undefined
+        ? LLMDOC_LOCAL_CONFIG_FILENAME
+        : (shared.config?.startup?.preload?.length ?? 0) === 0 && (local.config?.startup?.preload?.length ?? 0) > 0
+          ? LLMDOC_LOCAL_CONFIG_FILENAME
+          : LLMDOC_CONFIG_FILENAME;
+
   return {
     exists: true,
+    sharedConfigExists: shared.exists,
     localConfigExists: local.exists,
+    preloadBudgetSourceFile,
     schemaVersion,
     config: effectiveConfig,
     preloadPaths: hasLocalPreloadErrors ? [] : preloadPaths,
@@ -388,6 +401,10 @@ function mergeEffectiveConfig(
     local?.startup?.remindSkill !== undefined
       ? local.startup.remindSkill
       : shared?.startup?.remindSkill;
+  const preloadBudgetTokens =
+    local?.startup?.preloadBudgetTokens !== undefined
+      ? local.startup.preloadBudgetTokens
+      : shared?.startup?.preloadBudgetTokens;
   const preload = [
     ...(shared?.startup?.preload ?? []),
     ...(local?.startup?.preload ?? [])
@@ -400,10 +417,49 @@ function mergeEffectiveConfig(
       ? {
           startup: {
             ...(remindSkill !== undefined ? { remindSkill } : {}),
-            ...(preload.length > 0 ? { preload } : {})
+            ...(preload.length > 0 ? { preload } : {}),
+            ...(preloadBudgetTokens !== undefined ? { preloadBudgetTokens } : {})
           }
         }
       : {})
+  };
+}
+
+export interface LocalPreloadBudgetSummary {
+  totalEstimatedTokens: number;
+  budgetTokens: number;
+  exceedsBudget: boolean;
+  documents: Array<{ llmdocPath: string; estimatedTokens: number }>;
+}
+
+export function computeLocalPreloadBudget(
+  llmdocConfig: LoadedLlmdocConfig,
+  documentsByLlmdocPath: ReadonlyMap<string, ParsedDocument>
+): LocalPreloadBudgetSummary {
+  const budgetTokens = llmdocConfig.config?.startup?.preloadBudgetTokens ?? DEFAULT_LOCAL_PRELOAD_BUDGET_TOKENS;
+  const documents: Array<{ llmdocPath: string; estimatedTokens: number }> = [];
+  let totalEstimatedTokens = 0;
+
+  for (const entry of llmdocConfig.preloadEntries) {
+    if (entry.kind !== "local") {
+      continue;
+    }
+    const doc = documentsByLlmdocPath.get(entry.normalized);
+    if (!doc) {
+      continue;
+    }
+    documents.push({
+      llmdocPath: doc.llmdocPath,
+      estimatedTokens: doc.estimatedTokens
+    });
+    totalEstimatedTokens += doc.estimatedTokens;
+  }
+
+  return {
+    totalEstimatedTokens,
+    budgetTokens,
+    exceedsBudget: documents.length > 0 && totalEstimatedTokens > budgetTokens,
+    documents
   };
 }
 

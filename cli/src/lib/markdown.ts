@@ -7,8 +7,9 @@ const CODE_REF_PATTERN = /<CodeRef\b([\s\S]*?)\/>/g;
 const INLINE_CODE_PATTERN = /`[^`\n]*`/g;
 
 export function extractTitle(body: string): string | null {
-  const match = body.match(/^#\s+(.+)$/m);
-  return match ? match[1].trim() : null;
+  const match = body.match(/^#[ \t]+(.+)$/m);
+  const title = match?.[1]?.trim();
+  return title ? title : null;
 }
 
 export function estimateTokens(text: string): number {

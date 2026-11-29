@@ -21,6 +21,7 @@ function readSchema(fileName: string): unknown {
 const docValidator = ajv.compile(readSchema("doc-frontmatter.schema.json"));
 const metaValidator = ajv.compile(readSchema("meta.schema.json"));
 const configValidator = ajv.compile(readSchema("config.schema.json"));
+const probesValidator = ajv.compile(readSchema("probes.schema.json"));
 
 export function validateDocFrontmatter(input: unknown): string[] {
   const ok = docValidator(input);
@@ -55,6 +56,14 @@ export function validateLlmdocConfig(input: unknown): string[] {
     return [];
   }
   return (configValidator.errors ?? []).map(formatAjvError);
+}
+
+export function validateProbesConfig(input: unknown): string[] {
+  const ok = probesValidator(input);
+  if (ok) {
+    return [];
+  }
+  return (probesValidator.errors ?? []).map(formatAjvError);
 }
 
 function formatAjvError(error: ErrorObject): string {

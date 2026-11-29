@@ -103,13 +103,17 @@ a review obligation; it does not automatically create a documentation rewrite.
 - **Runtime CLI** owns retrieval and deterministic mechanics. Call it with the
   scoped npx command, directly or from a workflow.
 
-The workflows are not four equivalent CLI commands:
+The workflows are not equivalent CLI commands:
 
 - `init` creates a small, high-value V3 knowledge surface when none exists.
 - `update` semantically verifies affected knowledge; unchanged documents can be
   recorded as verified without inventing prose changes.
 - `prune` reduces duplicate, fragmented, or cheaply reconstructable knowledge;
   the CLI only supplies a read-only report.
+- `dream` runs offline consolidation (auditing hot stale docs without code
+  diffs, clustering pending reflections, repairing search blind spots, and
+  tuning startup preload); schedule it through an external Harness cron gated
+  by `dream --check --quiet`.
 - `upgrade` migrates legacy/V2 knowledge. It runs only when the user explicitly
   asks for it and must never be suggested or folded into another workflow.
 
@@ -182,10 +186,12 @@ the nearest Git root that owns `llmdoc/`:
   skill, use the CLI retrieval gate, and delegate to the llmdoc roles. It
   defaults to `true`; set it to `false` to opt out.
 - `preload` lists exact document IDs, with an optional `llmdoc/` prefix. Cold
-  SessionStart inserts their bodies directly in the listed order with no llmdoc
-  character or token budget. A final completion marker confirms that the host
-  supplied the full preload; without it, retrieve only the missing body with
-  `show`.
+  SessionStart inserts their bodies directly in the listed order without
+  truncating local documents, while `preloadBudgetTokens` (default `4000`) adds
+  a soft token budget warning in `validate` and cold SessionStart so low-frequency
+  docs can return to progressive `tree`/`description` disclosure. A final
+  completion marker confirms that the host supplied the full preload; without
+  it, retrieve only the missing body with `show`.
 - Compact re-entry lists configured document IDs but does not inject their full
   bodies again. Continue from `LLMDOC_STATE` and retrieve a body only if needed.
 - `validate` reports malformed config, missing paths, and path escapes.

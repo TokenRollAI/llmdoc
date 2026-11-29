@@ -7,6 +7,7 @@ import { formatPaginationSummary } from "../lib/format.js";
 import { estimateTokens } from "../lib/markdown.js";
 import { formatDocumentPath, isSourceRef, parseSourceDocId } from "../lib/source-id.js";
 import { ensureSourcesForRead } from "../lib/sources.js";
+import { recordTelemetryEvent } from "../lib/telemetry.js";
 
 interface ShowOptions extends OutputOptions {
   cwd: string;
@@ -62,6 +63,11 @@ export function runShow(options: ShowOptions): unknown {
       ...options,
       budget: options.budget ?? DEFAULT_SHOW_BUDGET
     }
+  });
+
+  recordTelemetryEvent(workspace.rootDir, {
+    type: "show",
+    docs: result.items.filter((document) => !document.sourceName).map((document) => document.llmdocPath)
   });
 
   if (options.json) {

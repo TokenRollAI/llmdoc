@@ -155,7 +155,7 @@ for (const rel of ["skills/update/SKILL.md", ".agents/skills/update/SKILL.md"]) 
 
 // 5) Claude 是 canonical authoring surface；生成的 Codex skill/agent 正文必须保持一致。
 // 宿主 front matter / TOML 包装可以不同，只比较实际指令正文。
-for (const name of ["llmdoc", "init", "update", "prune", "upgrade"]) {
+for (const name of ["llmdoc", "init", "update", "prune", "dream", "upgrade"]) {
   const claudePath = `skills/${name}/SKILL.md`;
   const codexPath = `.agents/skills/${name}/SKILL.md`;
   const claudeBody = readMarkdownBody(claudePath);
@@ -187,7 +187,9 @@ for (const rel of [
   "skills/update/SKILL.md",
   ".agents/skills/update/SKILL.md",
   "skills/prune/SKILL.md",
-  ".agents/skills/prune/SKILL.md"
+  ".agents/skills/prune/SKILL.md",
+  "skills/dream/SKILL.md",
+  ".agents/skills/dream/SKILL.md"
 ]) {
   const content = readText(rel);
   if (content !== null && !content.includes("../llmdoc/references/knowledge-topology.md")) {
@@ -195,7 +197,7 @@ for (const rel of [
   }
 }
 
-for (const name of ["init", "update", "prune"]) {
+for (const name of ["init", "update", "prune", "dream"]) {
   for (const rel of [`skills/${name}/SKILL.md`, `.agents/skills/${name}/SKILL.md`]) {
     const content = readText(rel);
     if (content !== null && !content.includes("../llmdoc/references/startup-config.md")) {

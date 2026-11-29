@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const plugin = path.join(root, "plugins/antigravity");
 const staging = fs.mkdtempSync(path.join(plugin, ".sync-"));
 try {
-  for (const skill of ["llmdoc", "init", "update", "prune", "upgrade"]) {
+  for (const skill of ["llmdoc", "init", "update", "prune", "dream", "upgrade"]) {
     fs.cpSync(path.join(root, "skills", skill), path.join(staging, "skills", skill), { recursive: true });
   }
   fs.mkdirSync(path.join(staging, "agents"));

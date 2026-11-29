@@ -26,6 +26,7 @@ Place the optional tracked `llmdoc.config.json` at the llmdoc workspace root (th
   },
   "startup": {
     "remindSkill": true,
+    "preloadBudgetTokens": 4000,
     "preload": [
       "architecture.mdx",
       "@team/service-baseline.md"
@@ -36,7 +37,8 @@ Place the optional tracked `llmdoc.config.json` at the llmdoc workspace root (th
 
 - `startup.remindSkill` defaults to `true`. Set it to `false` only when the repository deliberately supplies equivalent operating guidance elsewhere or wants no proactive reminder.
 - `startup.preload` accepts local `.mdx` document IDs (optional `llmdoc/` prefix) and, in `v2`, explicit `@<alias>/<path>` external source document IDs in declaration order.
-- Cold SessionStart injects configured bodies directly (local bodies have no llmdoc budget; external bodies have a 128 KiB total safety cap). A final completion marker at the very end distinguishes a complete preload from host-side truncation (and indicates when external entries were skipped); retrieve any missing or skipped body with `show`.
+- `startup.preloadBudgetTokens` sets the soft token budget for local preloaded documents (defaults to `4000`). Cold SessionStart still injects configured local bodies without truncating them, while `validate` and cold SessionStart emit a soft warning when local preload exceeds the budget. Keep only the highest-frequency invariants in `startup.preload`; removing lower-frequency docs automatically returns them to llmdoc's existing progressive `tree`/`description` disclosure without inventing another preload format. `llmdoc dream --report` also surfaces promote/demote suggestions from local retrieval telemetry.
+- Cold SessionStart injects configured bodies directly (external bodies have a 128 KiB total safety cap). A final completion marker at the very end distinguishes a complete preload from host-side truncation (and indicates when external entries were skipped); retrieve any missing or skipped body with `show`.
 - Compact re-entry lists configured document IDs without injecting the bodies again. Use the compacted `LLMDOC_STATE` first and retrieve a body only when needed.
 
 ## Local overrides (`llmdoc.config.local.json`)

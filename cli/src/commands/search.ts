@@ -8,6 +8,7 @@ import { SearchResult, searchDocuments } from "../lib/search.js";
 import { estimateTokens } from "../lib/markdown.js";
 import { formatDocumentPath, isSourceRef, parseSourceTopicFilter } from "../lib/source-id.js";
 import { ensureSourcesForRead } from "../lib/sources.js";
+import { recordTelemetryEvent } from "../lib/telemetry.js";
 
 interface SearchOptions extends OutputOptions {
   cwd: string;
@@ -67,6 +68,25 @@ export function runSearch(options: SearchOptions): unknown {
     estimate: (entry) => estimateTokens(JSON.stringify(toPayload(entry))),
     options
   });
+
+  const isExternalScopedSearch = Boolean(options.topic && isSourceRef(options.topic));
+  if (!isExternalScopedSearch) {
+    const localSearch =
+      workspace.sourceDocuments.length > 0 && !options.topic
+        ? searchDocuments(workspace, options.query, {
+            kind,
+            includeSources: false,
+            useCache: false
+          })
+        : search;
+    recordTelemetryEvent(workspace.rootDir, {
+      type: "search",
+      query: options.query,
+      mode: localSearch.mode,
+      hitCount: localSearch.results.length,
+      docs: localSearch.results.slice(0, 10).map((entry) => entry.document.llmdocPath)
+    });
+  }
 
   if (options.json) {
     return {

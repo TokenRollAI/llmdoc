@@ -3,8 +3,14 @@ import path from "node:path";
 
 import { analyzeDelta } from "../lib/state.js";
 import { loadWorkspace } from "../lib/workspace.js";
-import { formatCompactPreloadIndex, formatStartupPreloadDocuments, loadLlmdocConfig } from "../lib/config.js";
+import {
+  computeLocalPreloadBudget,
+  formatCompactPreloadIndex,
+  formatStartupPreloadDocuments,
+  loadLlmdocConfig
+} from "../lib/config.js";
 import { triggerBackgroundRefreshIfNeeded } from "../lib/sources.js";
+import { recordTelemetryEvent } from "../lib/telemetry.js";
 import type { LoadedLlmdocConfig, ParsedDocument, WorkspaceData } from "../types.js";
 
 interface HookOptions {
@@ -92,6 +98,14 @@ function runSessionStart(cwd: string, stdin: string): string {
       context.push(SESSION_START_GUIDANCE);
     }
     appendStartupConfigIssues(context, startupConfig);
+    if (source === "cold") {
+      const localPreloadBudget = computeLocalPreloadBudget(startupConfig, workspace.documentsByLlmdocPath);
+      if (localPreloadBudget.exceedsBudget) {
+        context.push(
+          `llmdoc startup.preload warning: local preload totals ~${localPreloadBudget.totalEstimatedTokens} tokens (soft budget ${localPreloadBudget.budgetTokens}). Consider keeping only the most frequently needed docs in startup.preload and leaving others on progressive description/tree disclosure.`
+        );
+      }
+    }
     const preloaded =
       source === "compact"
         ? formatCompactPreloadIndex(startupConfig.preloadPaths)
@@ -144,6 +158,14 @@ function formatColdStartupPreload(workspace: WorkspaceData): string {
       continue;
     }
     resolved.push(doc);
+  }
+
+  const localDocs = resolved.filter((doc) => !doc.sourceName).map((doc) => doc.llmdocPath);
+  if (localDocs.length > 0) {
+    recordTelemetryEvent(workspace.rootDir, {
+      type: "preload",
+      docs: localDocs
+    });
   }
 
   return formatStartupPreloadDocuments(resolved, {

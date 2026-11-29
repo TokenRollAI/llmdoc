@@ -67,14 +67,16 @@ const QUERY_STOP_WORDS = new Set([
 export function searchDocuments(
   workspace: WorkspaceData,
   query: string,
-  filters?: { topic?: string; kind?: string }
+  filters?: { topic?: string; kind?: string; includeSources?: boolean; useCache?: boolean }
 ): SearchResponse {
   const normalizedQuery = query.trim().toLowerCase();
   const lexicalTokens = tokenizeQuery(query).map((value) => ({ value, weight: 1 }));
-  const allDocuments = [...workspace.documents, ...workspace.sourceDocuments];
+  const includeSources = filters?.includeSources ?? true;
+  const useCache = filters?.useCache ?? true;
+  const allDocuments = includeSources ? [...workspace.documents, ...workspace.sourceDocuments] : [...workspace.documents];
   // Persist only local workspace documents to the repository search cache so external private
   // source bodies and ~/.llmdoc paths are never copied into the consumer repository.
-  const cache = loadSearchCache(workspace, workspace.documents);
+  const cache: SearchCacheFile = useCache ? loadSearchCache(workspace, workspace.documents) : { version: 3, entries: {} };
   const filteredDocs = allDocuments.filter((document) => {
     if (filters?.topic && !matchesDocumentTopic(document, filters.topic)) {
       return false;

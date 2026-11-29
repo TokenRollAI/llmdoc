@@ -5,6 +5,8 @@ import { spawnSync } from "node:child_process";
 import { CliError } from "./errors.js";
 import { GitState } from "../types.js";
 
+const COMMIT_OID_PATTERN = /^[0-9a-f]{40,64}$/i;
+
 function runGit(rootDir: string, args: string[]): string {
   const result = spawnSync("git", ["-c", "core.quotePath=false", ...args], {
     cwd: rootDir,
@@ -27,12 +29,120 @@ export function gitRestorePaths(rootDir: string, repoRelativePaths: string[]): v
   runGit(rootDir, ["checkout", "--quiet", "--", ...repoRelativePaths]);
 }
 
+export function resolveCommitObjectId(rootDir: string, revision: string): string | null {
+  if (!revision || revision.startsWith("-") || /[\s\0]/.test(revision)) {
+    return null;
+  }
+  const resolved = runGitSafe(rootDir, ["rev-parse", "--verify", "--end-of-options", `${revision}^{commit}`]);
+  if (!resolved || !COMMIT_OID_PATTERN.test(resolved)) {
+    return null;
+  }
+  return resolved.toLowerCase();
+}
+
 export function gitCommitExists(rootDir: string, revision: string): boolean {
-  const result = spawnSync("git", ["cat-file", "-e", `${revision}^{commit}`], {
+  return resolveCommitObjectId(rootDir, revision) !== null;
+}
+
+export function readCommitTimestampMs(rootDir: string, revision: string): number | null {
+  const oid = resolveCommitObjectId(rootDir, revision);
+  if (!oid) {
+    return null;
+  }
+  const output = runGitSafe(rootDir, ["show", "-s", "--format=%ct", oid, "--"]);
+  if (!output) {
+    return null;
+  }
+  const seconds = Number.parseInt(output, 10);
+  return Number.isFinite(seconds) ? seconds * 1000 : null;
+}
+
+export function isGitRepository(rootDir: string): boolean {
+  const result = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
     cwd: rootDir,
     encoding: "utf8"
   });
+  return result.status === 0 && result.stdout.trim() === "true";
+}
+
+export function isGitFileTracked(rootDir: string, repoRelativePath: string): boolean {
+  const result = spawnSync("git", ["ls-files", "--error-unmatch", "--", repoRelativePath], {
+    cwd: rootDir,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"]
+  });
   return result.status === 0;
+}
+
+export function isGitPathIgnored(rootDir: string, repoRelativePath: string): boolean {
+  const result = spawnSync("git", ["check-ignore", "-q", "--", repoRelativePath], {
+    cwd: rootDir,
+    encoding: "utf8",
+    stdio: ["ignore", "ignore", "ignore"]
+  });
+  return result.status === 0;
+}
+
+export function listGitTrackedFiles(rootDir: string): string[] | null {
+  if (!isGitRepository(rootDir)) {
+    return null;
+  }
+  const raw = runGitSafeRaw(rootDir, ["ls-files", "-z"]);
+  if (raw === null) {
+    return null;
+  }
+  return raw.split("\0").filter(Boolean).sort();
+}
+
+export interface GitPorcelainEntry {
+  indexStatus: string;
+  worktreeStatus: string;
+  path: string;
+}
+
+export function parseGitPorcelainZ(raw: string): GitPorcelainEntry[] {
+  const entries: GitPorcelainEntry[] = [];
+  const tokens = raw.split("\0");
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (!token || token.length < 4 || token[2] !== " ") {
+      continue;
+    }
+    const indexStatus = token[0]!;
+    const worktreeStatus = token[1]!;
+    const entryPath = token.slice(3);
+    entries.push({
+      indexStatus,
+      worktreeStatus,
+      path: entryPath
+    });
+    // In porcelain v1 -z, R/C entries emit a second NUL-terminated source path; skip it safely if present.
+    if (indexStatus === "R" || indexStatus === "C" || worktreeStatus === "R" || worktreeStatus === "C") {
+      index += 1;
+    }
+  }
+  return entries;
+}
+
+export function listGitDeletedLlmdocPaths(rootDir: string): Set<string> {
+  if (!isGitRepository(rootDir)) {
+    return new Set();
+  }
+  const raw = runGitSafeRaw(rootDir, ["status", "--porcelain=v1", "-z", "--no-renames", "--", "llmdoc"]);
+  if (!raw) {
+    return new Set();
+  }
+  const deleted = new Set<string>();
+  for (const entry of parseGitPorcelainZ(raw)) {
+    if (
+      (entry.indexStatus === "D" || entry.worktreeStatus === "D") &&
+      entry.path.startsWith("llmdoc/") &&
+      entry.path.endsWith(".mdx")
+    ) {
+      deleted.add(entry.path.slice("llmdoc/".length));
+    }
+  }
+  return deleted;
 }
 
 export function isUnbornHead(rootDir: string): boolean {
@@ -66,22 +176,21 @@ export function readGitState(rootDir: string, baselineRevision: string | null): 
   const headRevision = runGitSafe(rootDir, ["rev-parse", "--verify", "HEAD"]);
   const detached = runGitSafe(rootDir, ["symbolic-ref", "--quiet", "--short", "HEAD"]) === null;
   const inProgressOperation = detectInProgressOperation(rootDir);
-  const stagedPaths = readPathList(rootDir, ["diff", "--name-only", "--no-renames", "--cached"]);
-  const unstagedPaths = readPathList(rootDir, ["diff", "--name-only", "--no-renames"]);
-  const untrackedPaths = readPathList(rootDir, ["ls-files", "--others", "--exclude-standard"]);
+  const stagedPaths = readNulPathList(rootDir, ["diff", "-z", "--name-only", "--no-renames", "--cached"]);
+  const unstagedPaths = readNulPathList(rootDir, ["diff", "-z", "--name-only", "--no-renames"]);
+  const untrackedPaths = readNulPathList(rootDir, ["ls-files", "-z", "--others", "--exclude-standard"]);
+  const baselineOid = baselineRevision ? resolveCommitObjectId(rootDir, baselineRevision) : null;
+  const headOid = headRevision ? resolveCommitObjectId(rootDir, headRevision) : null;
   const committedChangedPaths =
-    baselineRevision && headRevision && gitCommitExists(rootDir, baselineRevision)
-      ? readPathList(rootDir, ["diff", "--name-only", "--no-renames", `${baselineRevision}..${headRevision}`])
+    baselineOid && headOid
+      ? readNulPathList(rootDir, ["diff", "-z", "--name-only", "--no-renames", `${baselineOid}..${headOid}`, "--"])
       : [];
-  const baselineBehindHead =
-    baselineRevision && headRevision && gitCommitExists(rootDir, baselineRevision)
-      ? readBehindCount(rootDir, baselineRevision, headRevision)
-      : null;
+  const baselineBehindHead = baselineOid && headOid ? readBehindCount(rootDir, baselineOid, headOid) : null;
 
   let degradedReason: string | null = null;
   if (!headRevision) {
     degradedReason = isUnbornHead(rootDir) ? "HEAD has no commit (the current branch is unborn)." : "Unable to resolve the HEAD commit.";
-  } else if (baselineRevision && !gitCommitExists(rootDir, baselineRevision)) {
+  } else if (baselineRevision && !baselineOid) {
     degradedReason = `baseline.revision does not exist in current Git history: ${baselineRevision}`;
   }
 
@@ -100,10 +209,12 @@ export function readGitState(rootDir: string, baselineRevision: string | null): 
 }
 
 export function readChangedPathsSince(rootDir: string, revision: string, headRevision: string): string[] {
-  if (!gitCommitExists(rootDir, revision)) {
+  const revOid = resolveCommitObjectId(rootDir, revision);
+  const headOid = resolveCommitObjectId(rootDir, headRevision);
+  if (!revOid || !headOid) {
     return [];
   }
-  return readPathList(rootDir, ["diff", "--name-only", "--no-renames", `${revision}..${headRevision}`]);
+  return readNulPathList(rootDir, ["diff", "-z", "--name-only", "--no-renames", `${revOid}..${headOid}`, "--"]);
 }
 
 // 逐 commit 列出 baseline..HEAD 中每个提交触碰的路径,供"有效源码落后"计数:
@@ -113,23 +224,39 @@ export function readCommitsWithChangedPathsSince(
   revision: string,
   headRevision: string
 ): Array<{ revision: string; paths: string[] }> | null {
-  if (!gitCommitExists(rootDir, revision)) {
+  const revOid = resolveCommitObjectId(rootDir, revision);
+  const headOid = resolveCommitObjectId(rootDir, headRevision);
+  if (!revOid || !headOid) {
     return null;
   }
-  const output = runGitSafe(rootDir, ["log", "--format=%x01%H", "--name-only", "--no-renames", `${revision}..${headRevision}`]);
+  const output = runGitSafeRaw(rootDir, [
+    "log",
+    "-z",
+    "--format=%x01%H",
+    "--name-only",
+    "--no-renames",
+    `${revOid}..${headOid}`,
+    "--"
+  ]);
   if (output === null) {
     return null;
   }
   const commits: Array<{ revision: string; paths: string[] }> = [];
-  for (const line of output.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed) {
+  let awaitingFirstPath = false;
+  for (const segment of output.split("\0")) {
+    if (!segment) {
       continue;
     }
-    if (trimmed.startsWith("\u0001")) {
-      commits.push({ revision: trimmed.slice(1), paths: [] });
+    if (segment.startsWith("\u0001")) {
+      commits.push({ revision: segment.slice(1).trim(), paths: [] });
+      awaitingFirstPath = true;
     } else if (commits.length > 0) {
-      commits[commits.length - 1]!.paths.push(trimmed);
+      // git log -z places a single newline separator between the commit format chunk and the first --name-only path.
+      const filePath = awaitingFirstPath && segment.startsWith("\n") ? segment.slice(1) : segment;
+      awaitingFirstPath = false;
+      if (filePath) {
+        commits[commits.length - 1]!.paths.push(filePath);
+      }
     }
   }
   return commits;
@@ -145,15 +272,12 @@ export function canAdvanceRevisions(gitState: GitState): { ok: true } | { ok: fa
   return { ok: true };
 }
 
-function isGitRepository(rootDir: string): boolean {
-  const result = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
-    cwd: rootDir,
-    encoding: "utf8"
-  });
-  return result.status === 0 && result.stdout.trim() === "true";
+function runGitSafe(rootDir: string, args: string[]): string | null {
+  const raw = runGitSafeRaw(rootDir, args);
+  return raw === null ? null : raw.trim();
 }
 
-function runGitSafe(rootDir: string, args: string[]): string | null {
+function runGitSafeRaw(rootDir: string, args: string[]): string | null {
   const result = spawnSync("git", ["-c", "core.quotePath=false", ...args], {
     cwd: rootDir,
     encoding: "utf8"
@@ -161,22 +285,19 @@ function runGitSafe(rootDir: string, args: string[]): string | null {
   if (result.status !== 0) {
     return null;
   }
-  return result.stdout.trim();
+  return result.stdout;
 }
 
-function readPathList(rootDir: string, args: string[]): string[] {
-  const output = runGitSafe(rootDir, args);
+function readNulPathList(rootDir: string, args: string[]): string[] {
+  const output = runGitSafeRaw(rootDir, args);
   if (!output) {
     return [];
   }
-  return output
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+  return output.split("\0").filter(Boolean);
 }
 
-function readBehindCount(rootDir: string, baselineRevision: string, headRevision: string): number | null {
-  const output = runGitSafe(rootDir, ["rev-list", "--count", `${baselineRevision}..${headRevision}`]);
+function readBehindCount(rootDir: string, baselineOid: string, headOid: string): number | null {
+  const output = runGitSafe(rootDir, ["rev-list", "--count", `${baselineOid}..${headOid}`, "--"]);
   if (!output) {
     return null;
   }

@@ -19,6 +19,8 @@ export type OutputSchemaName =
   | "delta"
   | "fingerprint"
   | "prune"
+  | "dream"
+  | "eval"
   | "upgrade"
   | "new"
   | "adopt"
