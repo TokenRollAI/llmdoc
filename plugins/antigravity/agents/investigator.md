@@ -17,6 +17,7 @@ When invoked:
 
 1. If `llmdoc/` exists, apply the Retrieval Gate before any broad file crawling, and again whenever the investigation crosses into a new subsystem. Choose the entry point that matches the intent — these are alternatives, not a sequence:
    - concept, contract, or term → `search <query>`
+   - optional local excerpts when they can replace a lookup → `context --task "<short non-sensitive description>"` for local excerpts, then use search or file routing if needed
    - the task names concrete code paths → `context --files <path...>`
    - scope still unclear → `tree`
    - known topic, source, or kind → `index --topic <topic|@source>` / `--kind <kind>`

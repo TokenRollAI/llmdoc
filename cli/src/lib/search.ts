@@ -283,7 +283,7 @@ function buildSearchableText(document: ParsedDocument): string {
     .toLowerCase();
 }
 
-function tokenizeQuery(input: string): string[] {
+export function tokenizeQuery(input: string): string[] {
   const tokens: string[] = [];
   let singleCjkBuffer: string[] = [];
   const flushSingleCjkBuffer = (): void => {

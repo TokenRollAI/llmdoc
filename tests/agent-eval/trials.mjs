@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { build, prepare, run, taskPrompt, temporary, toolPath } from "./workspace.mjs";
+import { build, prepare, run, selectionIdentity, taskPrompt, taskSelection, temporary, toolPath } from "./workspace.mjs";
 import { cases } from "./cases.mjs";
 import { eventCounter } from "./metrics.mjs";
 
@@ -80,7 +80,15 @@ export async function trial(task, arm, repeat, options, solve = codex) {
   try {
     prepare(dir, base, { knowledge: arm !== "off" });
     build(dir);
-    const prompt = taskPrompt(dir, spec, arm);
+    const started = performance.now();
+    const selection = arm === "adaptive" ? taskSelection(dir, spec.prompt) : undefined;
+    const prompt = taskPrompt(dir, spec, arm, selection);
+    row.preparationMs = Math.round(performance.now() - started);
+    if (selection) {
+      Object.assign(row, selectionIdentity(selection));
+      row.passageCount = selection.passages.length;
+      row.passageTokens = selection.estimatedTokens;
+    }
     row.promptBytes = Buffer.byteLength(prompt);
     const start = performance.now();
     const result = await solve(dir, prompt, options);

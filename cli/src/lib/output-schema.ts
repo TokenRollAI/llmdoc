@@ -14,6 +14,7 @@ export type OutputSchemaName =
   | "show"
   | "search"
   | "context"
+  | "taskContext"
   | "validate"
   | "status"
   | "delta"

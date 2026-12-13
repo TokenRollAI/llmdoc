@@ -15,6 +15,7 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
     <div><dt><code>tree</code></dt><dd>Dynamic map of root documents and topics.</dd></div>
     <div><dt><code>index [--topic …] [--kind …]</code></dt><dd>Front-matter projection for document discovery.</dd></div>
     <div><dt><code>search &lt;query&gt;</code></dt><dd>Search with Chinese word segmentation and ranked snippets. On a text miss, try an exact filename or stem for a <code>code.paths</code> hint. CJK bigram fallback is labeled.</dd></div>
+    <div><dt><code>context --task &lt;description&gt;</code></dt><dd>Select local passages for a short, non-sensitive task description. Defaults to three passages and 600 estimated tokens including source labels. Use <code>--limit</code> or <code>--budget</code> to adjust. Empty results are possible. This mode does not log the task or support cursors.</dd></div>
     <div><dt><code>context --files &lt;src…&gt;</code></dt><dd>Map each source path to owner documents and required prerequisites, reporting unmapped inputs and missing local or external prerequisites.</dd></div>
     <div><dt><code>show &lt;path…&gt;</code></dt><dd>Read selected document bodies.</dd></div>
     <div><dt><code>serve</code></dt><dd>Start the local Viewer on <code>127.0.0.1</code> to inspect document structure, relations, and status.</dd></div>

@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { preload } from "./cases.mjs";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -51,7 +52,26 @@ export function build(dir) {
   run(path.join(dir, "cli"), process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.json"]);
 }
 
-export function taskPrompt(dir, task, arm) {
+// Use only the task text and the snapshot. The grader's evidence annotations
+// and the reference patch are deliberately not inputs to the selector.
+export function taskSelection(dir, description) {
+  const bin = path.join(root, "cli/dist/bin/llmdoc.js");
+  return JSON.parse(run(dir, process.execPath, [bin, "context", "--task", description, "--json"]));
+}
+
+export function selectionIdentity(selection) {
+  const code = createHash("sha256");
+  for (const file of ["commands/task-context", "lib/search", "lib/markdown", "lib/routing", "lib/workspace"]) {
+    code.update(fs.readFileSync(path.join(root, "cli/dist", file + ".js")));
+  }
+  return {
+    selectorVersion: JSON.parse(fs.readFileSync(path.join(root, "cli/package.json"), "utf8")).version,
+    selectorSha256: code.digest("hex"),
+    selectionSha256: createHash("sha256").update(JSON.stringify(selection.passages)).digest("hex")
+  };
+}
+
+export function taskPrompt(dir, task, arm, selection) {
   const instructions = [
     task.prompt,
     "Work only in this historical snapshot. Only edits to cli/src/**/*.ts will be evaluated.",
@@ -60,7 +80,11 @@ export function taskPrompt(dir, task, arm) {
   ];
   if (arm !== "off") {
     instructions.push("Historical repository knowledge is available on demand. Before broad exploration use node cli/dist/bin/llmdoc.js with tree, search, context --files, or show. Check claims against this source snapshot.");
-    if (arm !== "ondemand") {
+    if (arm === "adaptive") {
+      for (const item of selection.passages) {
+        instructions.push(`[${item.path}${item.heading ? " — " + item.heading : ""}]\n${item.text}`);
+      }
+    } else if (arm !== "ondemand") {
       const ids = arm === "preload" ? preload : task.evidence.map(([id]) => id);
       const docs = JSON.parse(run(dir, process.execPath,
         ["cli/dist/bin/llmdoc.js", "--json", "show", ...ids, "--budget", "50000"])).documents;

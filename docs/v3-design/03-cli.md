@@ -20,6 +20,7 @@ CLI 是 V3 的 Runtime 实体:所有确定性、可测试、重复出现的工�
 | `llmdoc index [--topic t] [--kind k]` | 批量输出文档 front matter 投影(path/description/kind/relations/code.paths)。L2 |
 | `llmdoc show <path...>` | 按路径取正文,多文档合并输出,带预算。L3 |
 | `llmdoc search <query> [--topic] [--kind]` | 词法检索(front matter + 标题 + 正文,BM25 级);中文查询先分词，零 lexical 召回时降级为 CJK bigram，返回 path + description + 命中片段 |
+| `llmdoc context --task <description>` | 根据任务选取带来源的本地段落，默认 3 段、估算 600 token，不改变冷启动配置，也不运行外部源和查询遥测 |
 | `llmdoc context --files <src...>` | **给 AI 的核心入口**:"我要改这些源码文件,应该先读哪些文档"——逐输入用 `code.paths` 反查 + requires 闭包,并独立报告 `unmappedFiles` |
 
 搜索索引缓存于 `.llmdoc-tmp/cache/`,按 mtime/revision 增量重建,删除可再生。不做 embedding。完整短语优先于部分词项；发生 CJK bigram 降级时，文本输出会明确提示，JSON 的 `searchMode` 会暴露实际检索模式。

@@ -568,6 +568,28 @@
         }
       }
     },
+    "taskContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passages", "estimatedTokens", "budget"],
+      "properties": {
+        "passages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "heading", "text"],
+            "properties": {
+              "path": { "$ref": "#/$defs/path" },
+              "heading": { "type": "string" },
+              "text": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "estimatedTokens": { "type": "integer", "minimum": 0 },
+        "budget": { "type": "integer", "minimum": 1 }
+      }
+    },
     "context": {
       "type": "object",
       "additionalProperties": false,

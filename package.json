@@ -1,6 +1,6 @@
 {
   "name": "@tokenroll/llmdoc-repository",
-  "version": "3.9.1",
+  "version": "3.10.0",
   "private": true,
   "description": "Development workspace for the llmdoc V3 CLI and plugin surfaces",
   "scripts": {
@@ -10,7 +10,7 @@
     "typecheck": "npm --prefix cli run typecheck",
     "validate:dogfood": "node cli/dist/bin/llmdoc.js validate",
     "eval:dogfood": "node cli/dist/bin/llmdoc.js eval",
-    "eval:agents": "node --test tests/agent-eval/metrics.test.mjs && node tests/agent-eval/run.mjs",
+    "eval:agents": "npm run build && node --test tests/agent-eval/metrics.test.mjs && node tests/agent-eval/run.mjs",
     "sync:antigravity": "node scripts/sync-antigravity-plugin.mjs",
     "check:antigravity": "node scripts/check-antigravity-surface.mjs",
     "check:prompts": "node scripts/check-prompt-budget.mjs"

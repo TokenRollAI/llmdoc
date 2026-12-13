@@ -8,6 +8,7 @@ import { runTree } from "./commands/tree.js";
 import { runIndex } from "./commands/index.js";
 import { runShow } from "./commands/show.js";
 import { runSearch } from "./commands/search.js";
+import { runTaskContext } from "./commands/task-context.js";
 import { runContext } from "./commands/context.js";
 import { runValidate } from "./commands/validate.js";
 import { runNew } from "./commands/new.js";
@@ -78,11 +79,12 @@ export async function runCli(argv: string[], cwd = process.cwd(), stdin = ""): P
       "Common examples:",
       "  llmdoc tree --docs                        expand the global map to documents",
       "  llmdoc search \"retry policy\" --limit 5     search documents lexically",
+      "  llmdoc context --task \"retry timeout\"     select relevant local passages",
       "  llmdoc context --files src/api/retry.ts   map source files to documents to read",
       "  llmdoc show api-client/retry-policy.mdx   read selected bodies",
       "  llmdoc commit -m \"docs: ...\"              validate and commit the llmdoc write set",
       "",
-      "All retrieval commands support --json / --budget / --limit; use --cursor to continue truncated output."
+      "Retrieval supports --json / --budget / --limit. Use --cursor for paginated output except context --task."
     ].join("\n")
   );
 
@@ -128,21 +130,21 @@ export async function runCli(argv: string[], cwd = process.cwd(), stdin = ""): P
 
   program
     .command("context")
-    .description("map source files to documents to read, including the requires closure")
-    .requiredOption("--files <files...>", "one or more source file paths")
+    .description("map files to owners and prerequisites, or select local passages for a task")
+    .option("--files <files...>", "one or more source file paths")
+    .option("--task <description>", "select local passages (default 600 estimated tokens, 3 passages, no cursor)")
     .action((commandOptions) => {
       const rootDir = findProjectRoot(cwd);
-      output.push(
-        writeOutput(
-          "context",
-          runContext({
-            ...globalOptions,
-            cwd: rootDir,
-            files: commandOptions.files
-          }),
-          globalOptions.json
-        )
-      );
+      const { task, files } = commandOptions;
+      if (Boolean(files) === (task !== undefined)) {
+        throw new CliError("Specify either --files or --task for context.");
+      }
+      if (task !== undefined) {
+        const options = program.opts<typeof globalOptions>();
+        output.push(writeOutput("taskContext", runTaskContext({ ...options, cwd: rootDir, task }), options.json));
+      } else {
+        output.push(writeOutput("context", runContext({ ...globalOptions, cwd: rootDir, files }), globalOptions.json));
+      }
     });
 
   program

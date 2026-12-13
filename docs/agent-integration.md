@@ -36,6 +36,7 @@ This project uses llmdoc V3 as persistent engineering context.
 
 - Before the first broad discovery action, and again when entering a new
   subsystem, choose the one entry point that matches the intent:
+  - task known but files unclear → `context --task "<short non-sensitive description>"` for local passages
   - concept, contract, term, or “where is X?” → `search <query>`
   - background or blast radius of concrete source files →
     `context --files <path...>`

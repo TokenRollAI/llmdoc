@@ -16,7 +16,7 @@ import { parseYamlFrontmatter } from "./frontmatter.js";
 import { isSourceRef, parseSourceDocId } from "./source-id.js";
 import { loadSourcesReadOnly } from "./sources.js";
 
-export function loadWorkspace(rootDir: string): WorkspaceData {
+export function loadWorkspace(rootDir: string, options?: { localOnly?: boolean }): WorkspaceData {
   const configuredLlmdocDir = path.join(rootDir, "llmdoc");
   if (!fs.existsSync(configuredLlmdocDir) || !fs.statSync(configuredLlmdocDir).isDirectory()) {
     throw new CliError("The repository does not contain an llmdoc/ directory.", 2);
@@ -49,7 +49,7 @@ export function loadWorkspace(rootDir: string): WorkspaceData {
   const metaPath = path.join(llmdocDir, "meta.json");
   const meta = loadMeta(metaPath, preloadIssues);
   const llmdocConfig = loadLlmdocConfig(rootDir, documentsByLlmdocPath);
-  const loadedSources = loadSourcesReadOnly(rootDir, llmdocConfig.sources);
+  const loadedSources = loadSourcesReadOnly(rootDir, options?.localOnly ? {} : llmdocConfig.sources);
 
   return {
     rootDir,

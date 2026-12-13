@@ -132,6 +132,10 @@ Do not preserve current file lists, line counts, release snapshots, copied CLI h
 
 Write a compact retrieval promise. If lexical text misses, a single exact filename or stem can surface a literal `code.paths` entry. This hint locates an owner but cannot establish that its prose answers the question. Include the distinctive responsibility, contract terms, and questions a developer is likely to search. Avoid descriptions that could apply to several documents, such as “architecture overview” or “core behavior.”
 
+### Task context
+
+Use `context --task "..." --json` for a short description with specific terms. It returns a single selection of local passages with document paths and headings. Defaults are three passages and an estimated 600 tokens including labels. Oversized passages are skipped. No cursor, external sources, query cache or telemetry. Keep secrets out of command arguments. A selection can miss needed prerequisites. Verify dependencies with `context --files` and `show`.
+
 ### `code.paths`
 
 Map semantic ownership rather than directory membership. Useful anchors include:

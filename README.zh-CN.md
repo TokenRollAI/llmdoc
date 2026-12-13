@@ -113,6 +113,7 @@ flowchart LR
 在广泛探索之前，以及每次进入新子系统时，先应用下面的路由门：
 
 - 概念、契约、术语或“X 在哪里？” → `search <query>`
+- 任务明确、还不知道要看哪个文件 → `context --task "提交前检查 dirty 文件，避免 commit --all 留下半完成状态"`
 - 具体源码文件的背景或影响面 → `context --files <path...>`
 - 冷启动或范围不明 → `tree`
 - 已知 topic 或文档 kind → `index --topic <topic>` / `index --kind <kind>`
@@ -121,11 +122,16 @@ flowchart LR
 这些入口是备选关系，不是固定步骤。llmdoc 圈定工作集后，再使用原生工具核对
 源码原文、行号、测试行为、计数和 Git 状态。
 
+`context --task` 在任务明确后选取本地文档中的完整段落，标明路径与章节。默认最多 3 段，
+含来源标签共约 600 token，可用 `--budget` 和 `--limit` 调整。请传入不含敏感信息的简短描述。
+匹配较弱或预算不足时可能返回空结果，改用 `search` 或 `context --files`，必要时用 `show`
+核对完整规则。该模式不分页、不记录任务内容，也不改变启动预载。
+
 `context --files` 逐个报告未映射的输入 `unmappedFiles`，并通过
 `missingPrerequisites` 列出缺失的本地和外部前置文档。正文和描述没有命中时，
 可以用 `adopt` 这样的文件名或不带扩展名的名称精确查找，按 `code.paths` 提示核对对应文档。
 
-在 Git 仓库中，只有日志被忽略且未被跟踪时才会写入本地遥测。search 和 context
+在 Git 仓库中，只有日志被忽略且未被跟踪时才会写入本地遥测。search 和 `context --files`
 仅记录当页返回的本地摘要，只有 show 计入主动读取。预载单独计数，参与过期复核。
 零命中或 CJK 降级查询会在本地保留经过清洗的短查询样本以便复查，请勿在查询中输入敏感数据。
 

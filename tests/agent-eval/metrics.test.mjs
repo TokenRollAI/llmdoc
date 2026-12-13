@@ -36,7 +36,8 @@ test("paired gains and losses require matching task and repetition with a valid 
   assert.equal(report[0].deltaMs, 0);
   assert.deepEqual(report[1], {
     arm: "ondemand", attempts: 4, scored: 4, passed: 3, errors: 0, pairs: 2, wins: 1, losses: 1,
-    unpaired: 2, deltaMs: -50, deltaInput: null, deltaCached: null, deltaUncached: null, deltaOutput: null, deltaCommands: null
+    unpaired: 2, deltaMs: -50, deltaPreparationMs: null, deltaTotalMs: null,
+    deltaInput: null, deltaCached: null, deltaUncached: null, deltaOutput: null, deltaCommands: null
   });
   assert.equal(report[2].deltaMs, null);
 });
@@ -47,4 +48,17 @@ test("uncached input is calculated per run before computing the median", () => {
     { task: "relations", arm: "ondemand", status: "pass", repeat, input, cached }
   ]));
   assert.equal(demand.deltaUncached, -10);
+});
+
+test("adaptive mode compares to the on-demand run, without requiring an off run", () => {
+  const results = summary([
+    { task: "preflight", repeat: 1, arm: "ondemand", ms: 120, preparationMs: 0, status: "pass" },
+    { task: "preflight", repeat: 1, arm: "adaptive", ms: 80, preparationMs: 50, status: "fail" }
+  ], ["ondemand", "adaptive"]);
+  assert.equal(results.length, 2);
+  assert.equal(results[1].pairs, 1);
+  assert.equal(results[1].deltaMs, -40);
+  assert.equal(results[1].deltaPreparationMs, 50);
+  assert.equal(results[1].deltaTotalMs, 10);
+  assert.equal(results[1].losses, 1);
 });

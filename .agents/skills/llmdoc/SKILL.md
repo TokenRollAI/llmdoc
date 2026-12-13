@@ -2,7 +2,7 @@
 name: llmdoc
 description: >-
   Default V3 operating skill for llmdoc-enabled projects. Route discovery —
-  exploring code, locating contracts, judging blast radius, configuring
+  selecting task context, locating contracts, judging blast radius, configuring
   llmdoc.config.json (preload, budget, reminders, external @source/ mounts),
   running llmdoc eval probes, or offline /llmdoc:dream consolidation —
   through the llmdoc CLI instead of broad file crawling.
@@ -20,10 +20,13 @@ Before broad discovery (and when entering a new subsystem), pick one CLI entry p
 | Intent | Entry point |
 |---|---|
 | Concept, contract, exact filename or stem, or "where is X?" | `search <query>` |
+| Optional local excerpts for a specific task | `context --task "<short non-sensitive description>"` |
 | Owners and blast radius of source files | `context --files <path...>` |
 | Cold start or unclear scope | `tree` |
 | Known topic, source, or kind | `index --topic <topic\|@source>` / `--kind <kind>` |
 | Bodies of identified docs (local or `@source/`) | `show <path...>` |
+
+Use task context only when excerpts can replace a lookup. Do not add it to routine retrieval. If empty or incomplete, use search or file routing. Check the source before applying a rule. Skip this step when startup already supplied enough evidence.
 
 Once llmdoc narrows the working set, use native tools for live facts (source text, line numbers, tests, git state). Treat `code.paths` snippets as file hints. Check `missingPrerequisites` for gaps before relying on a dependency chain. Stop retrieving once context is sufficient.
 

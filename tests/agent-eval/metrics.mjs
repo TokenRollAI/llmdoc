@@ -29,7 +29,7 @@ export function eventCounter() {
   };
 }
 
-export function summary(rows) {
+export function summary(rows, groups = arms) {
   const outcomes = new Set(["pass", "fail"]);
   const median = (group, key) => {
     const values = group.map(row => row[key]).filter(Number.isFinite).sort((a, b) => a - b);
@@ -39,11 +39,12 @@ export function summary(rows) {
   };
   const scored = rows.filter(row => outcomes.has(row.status)).map(row => ({
     ...row,
+    totalMs: Number.isFinite(row.ms) && Number.isFinite(row.preparationMs) ? row.ms + row.preparationMs : null,
     uncached: Number.isFinite(row.input) && Number.isFinite(row.cached) && row.input >= row.cached
       ? row.input - row.cached : null
   }));
-  const baseline = scored.filter(row => row.arm === "off");
-  return arms.map(arm => {
+  const baseline = scored.filter(row => row.arm === groups[0]);
+  return groups.map(arm => {
     const group = rows.filter(row => row.arm === arm);
     const valid = scored.filter(row => row.arm === arm);
     const pairs = [];
@@ -52,7 +53,7 @@ export function summary(rows) {
       const other = baseline.find(b => b.task === row.task && b.repeat === row.repeat);
       if (!other) continue;
       const delta = {};
-      for (const key of ["ms", "input", "cached", "uncached", "output", "commands"]) {
+      for (const key of ["ms", "preparationMs", "totalMs", "input", "cached", "uncached", "output", "commands"]) {
         delta[key] = Number.isFinite(row[key]) && Number.isFinite(other[key]) ? row[key] - other[key] : null;
       }
       pairs.push(delta);
@@ -64,6 +65,7 @@ export function summary(rows) {
     return {
       arm, attempts: group.length, scored: valid.length, passed: valid.filter(row => row.status === "pass").length,
       errors: group.length - valid.length, pairs: pairs.length, unpaired: valid.length - pairs.length, wins, losses,
+      deltaPreparationMs: median(pairs, "preparationMs"), deltaTotalMs: median(pairs, "totalMs"),
       deltaMs: median(pairs, "ms"), deltaInput: median(pairs, "input"), deltaCached: median(pairs, "cached"),
       deltaUncached: median(pairs, "uncached"), deltaOutput: median(pairs, "output"), deltaCommands: median(pairs, "commands")
     };

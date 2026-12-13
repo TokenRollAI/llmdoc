@@ -126,6 +126,7 @@ Apply this routing gate before broad exploration and again when entering a new
 subsystem:
 
 - Concept, contract, term, or “where is X?” → `search <query>`
+- A specific task with no known file → `context --task "reject dirty commit --all before staging"`
 - Context for concrete source files → `context --files <path...>`
 - Cold start or unclear scope → `tree`
 - Known topic or kind → `index --topic <topic>` / `index --kind <kind>`
@@ -135,13 +136,20 @@ These are alternatives, not a fixed sequence. Once llmdoc narrows the working
 set, use native tools for exact source text, line numbers, test behavior,
 counts, and Git state.
 
+`context --task` selects up to three whole passages from local documents after
+the task is known. Use a short, non-sensitive description. The default budget
+is 600 estimated tokens including source labels. Adjust it with `--budget`
+and `--limit`. Weak matches or a tight budget can yield no passages. Fall back
+to `search` or `context --files`, then use `show` to verify the full rule.
+This mode has no cursor, does not log the task and leaves startup preload alone.
+
 `context --files` evaluates every input independently and reports
 `unmappedFiles`. Check `missingPrerequisites` for missing local or external dependencies.
 When prose has no match, an exact filename or stem such as `adopt` can return
 a `code.paths` hint. Open the owner to verify its guidance.
 
 In Git repositories, local telemetry is written only when the log is ignored and
-untracked. Search and context record local summaries from the returned page.
+untracked. Search and `context --files` record local summaries from the returned page.
 Only `show` counts as an active read. Preloads count separately toward stale
 document review. Zero-hit and CJK fallback queries retain a short sanitized
 sample locally for rechecking. Avoid putting sensitive data in queries.

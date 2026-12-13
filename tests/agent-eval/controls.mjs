@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
-import { arms, prepare, temporary, build, taskPrompt } from "./workspace.mjs";
+import { arms, prepare, temporary, build, taskPrompt, taskSelection } from "./workspace.mjs";
 import { cases } from "./cases.mjs";
 import { grade } from "./grade.mjs";
 
@@ -21,6 +21,17 @@ export function verifyControls(tasks = Object.keys(cases)) {
         if (!fixed) {
           const prompts = arms.map(arm => taskPrompt(dir, task, arm));
           assert.equal(new Set(prompts).size, 4);
+          const selection = taskSelection(dir, task.prompt);
+          const adaptive = taskPrompt(dir, task, "adaptive", selection);
+          const hits = task.evidence.filter(([id, term]) =>
+            selection.passages.some(p => p.path === "llmdoc/" + id && p.text.includes(term)));
+          assert.ok(hits.length > 0, name + " missed all annotated evidence");
+          assert.ok(selection.estimatedTokens <= selection.budget && selection.passages.length <= 3);
+          assert.equal(taskPrompt(dir, task, "adaptive", { passages: [] }), prompts[1]);
+          assert.equal(taskSelection(dir, "unrelated zebra watercolor").passages.length, 0);
+          console.log(name, "evidence", hits.length + "/" + task.evidence.length,
+            "extra bytes (adaptive / preload)", Buffer.byteLength(adaptive) - Buffer.byteLength(prompts[1]),
+            "/", Buffer.byteLength(prompts[2]) - Buffer.byteLength(prompts[1]));
           assert.ok(prompts.every(prompt => prompt.startsWith(task.prompt) && !prompt.includes(task.fixedCli)));
           assert.ok(!prompts[0].includes("Historical repository knowledge"));
           assert.ok(!prompts[1].includes("Historical reference ("));

@@ -6,12 +6,13 @@ import { cases } from "./cases.mjs";
 import { verifyControls } from "./controls.mjs";
 import { summary } from "./metrics.mjs";
 import { trial } from "./trials.mjs";
-import { arms, root } from "./workspace.mjs";
+import { arms as defaults, root } from "./workspace.mjs";
 
 const { values: args } = parseArgs({ options: {
-  live: { type: "boolean" }, task: { type: "string" }, model: { type: "string" },
+  adaptive: { type: "boolean" }, live: { type: "boolean" }, task: { type: "string" }, model: { type: "string" },
   repeat: { type: "string", default: "1" }, timeout: { type: "string", default: "300" }
 } });
+const arms = args.adaptive ? ["ondemand", "adaptive"] : defaults;
 const tasks = args.task && args.task !== "all" ? [args.task] : Object.keys(cases);
 if (tasks.some(t => !Object.hasOwn(cases, t))) throw new Error("Unknown task. Choose " + Object.keys(cases).join(", "));
 if (args.live && (!args.model || !args.task)) throw new Error("--live requires --model and --task (name or all)");
@@ -34,8 +35,8 @@ if (args.live) {
     const complete = rows.length === repeat * tasks.length * arms.length;
     const balanced = complete && repeat % arms.length === 0 && rows.every(row => ["pass", "fail"].includes(row.status));
     const report = {
-      schema: 1, cli, node: process.version, model: args.model, effort: "low", timeout, tasks, repeat,
-      design: balanced ? "balanced-order" : "smoke", complete, rows, summary: summary(rows)
+      schema: 1, arms, cli, node: process.version, model: args.model, effort: "low", timeout, tasks, repeat,
+      design: balanced ? "balanced-order" : "smoke", complete, rows, summary: summary(rows, arms)
     };
     fs.writeFileSync(file + ".tmp", JSON.stringify(report, null, 2) + "\n", { mode: 0o600 });
     fs.renameSync(file + ".tmp", file);
@@ -61,7 +62,7 @@ if (args.live) {
     }
   }
   if (repeat % arms.length) console.log("Smoke run only. Group order is not balanced.");
-  console.log("Median paired differences from off. Negative values indicate lower consumption.");
-  console.table(summary(rows));
+  console.log(`Median paired differences from ${arms[0]}. Negative values indicate lower consumption.`);
+  console.table(summary(rows, arms));
   if (rows.some(row => !["pass", "fail"].includes(row.status))) process.exitCode = 1;
 }
