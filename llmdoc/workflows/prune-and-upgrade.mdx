@@ -1,5 +1,5 @@
 ---
-description: prune 语义密度收敛、dream 离线巩固（Harness cron 友好）与 upgrade 显式迁移的安全边界。
+description: prune 收敛，以及 Dream 如何在代码没变化时发现过时文档（stale docs）、检索盲区与预载膨胀。
 kind: guide
 relations:
   related:
@@ -30,7 +30,9 @@ CLI 的 `prune --report` 只提供规模、重复和碎片等机械信号；没�
 
 `/llmdoc:dream` 负责跨会话空闲期巩固，弥补 `delta` 只响应代码改动、抓不出零 diff 长期错误热点记忆的盲区。定时触发直接复用外部 Harness（如 Claude Code、Antigravity `/schedule`、Paradev 自动化）自带 cron，llmdoc 不内置调度器：Harness 先跑只读 `dream --check --quiet`，无信号退出 `0` 静默跳过，有信号退出 `2` 再调用 `/llmdoc:dream`，工作区缺失或本地台账损坏退出 `1` 避免误判。
 
-`dream --report` 机械汇总五类信号：高频久未核验文档（优先读取逐文档 `verifiedAt`，旧台账回退提交时间）、`.llmdoc-tmp/reflections/pending/` 跨会话反思聚类、复现（`>= 2x`）且对当前本地知识复验仍失效的检索盲区与高频未映射探测、`startup.preload` 软预算告警（超预算触发 `exit 2`；预算内的热度升降级候选作为纯参考建议展示，不单独唤醒 cron，避免被拒绝的建议持续制造定时噪音）、以及基于 Git 追踪文本源码的博尔赫斯抽象膨胀比。所有语义重写仍由 `recorder` 折入单一 canonical owner，无人值守或映射源码 dirty 时只产出审查摘要不强行落盘；授权收尾走 `validate` + `eval` + `commit --refresh-convergence --convergence-source dream`（若修改了 `llmdoc.config.json`，需另行用 Git 提交或同批回滚）。
+`dream --report` 机械汇总五类信号：久未核验且频繁 `show` 或被 startup preload 暴露的文档（优先逐文档 `verifiedAt`，旧台账回退提交时间）、`.llmdoc-tmp/reflections/pending/` 跨会话反思聚类、复现（`>= 2x`）且对当前本地知识复验仍失效的零命中/CJK 降级盲区与高频未映射探测、使用 mixed-script 估算的 `startup.preload` 软预算告警，以及基于 Git 追踪文本源码的博尔赫斯抽象膨胀比。search/context 返回摘要只影响触达统计，不算主动正文读取；预载也只证明暴露而不证明 Agent 采用了知识。错误排序需要有预期 owner 的自然语言 eval probe 证明，不能从无点击或停留时间推断。
+
+超预算会触发 `exit 2`；预算内的升降级候选只作建议，不单独唤醒 cron。所有语义重写仍由 `recorder` 折入单一 canonical owner，无人值守或映射源码 dirty 时只产出审查摘要不强行落盘；授权收尾走 `validate` + `eval` + `commit --refresh-convergence --convergence-source dream`（若修改了 `llmdoc.config.json`，需另行用 Git 提交或同批回滚）。
 
 ## Upgrade 始终显式
 

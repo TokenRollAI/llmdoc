@@ -1,5 +1,5 @@
 ---
-description: Workspace/config 快照、startup context 降级语义、revision/delta 影响扩展及 hook fail-open 契约。
+description: Workspace/config 快照、startup context、revision/delta 与 metadata-only 落后状态的校验契约。
 kind: architecture
 code:
   paths:
@@ -63,7 +63,7 @@ code:
 
 `startup.remindSkill` 默认为 `true`，只有显式设为 `false` 才关闭默认 guidance；`startup.preload` 按声明顺序列出本地精确 `.mdx` ID（可省略 `llmdoc/` 前缀）或已声明的 `@<alias>/<path>`。JSON 或 schema 无效时无法保留字段意图，hook 回到默认 reminder 并跳过 preload；schema 有效而本地 preload 路径无效或缺失时跳过整组 preload，仍保留 `remindSkill`；外部 preload 则逐条降级跳过并受单条体积上限保护。规范化后等价的重复项则 warning、去重并继续，不把写法别名升级成阻塞错误。
 
-冷 SessionStart 按序直接注入完整正文，并对本地 preload 施加软预算告警（`startup.preloadBudgetTokens`，默认 4000 tokens，`validate` 与冷启动超限时仅 warning 不截断，鼓励将低频项移出 preload 退回既有 `description`/`tree` 渐进披露）；末尾 completion marker 永远位于已跳过项清单之后，并区分完整注入与部分跳过，只有完整 marker 可见时 Agent 才能跳过重复 `search`/`show`。compact 重入只列出配置文档 ID，不再次注入正文，避免刚压缩的上下文被固定 startup pack 立即填回。
+冷 SessionStart 按序直接注入完整正文，并对本地 preload 施加软预算告警（`startup.preloadBudgetTokens`，默认 4000 tokens，`validate` 与冷启动超限时仅 warning 不截断，鼓励将低频项移出 preload 退回既有 `description`/`tree` 渐进披露）。该预算用独立的 mixed-script 估算给 CJK 更高权重，不改变分页与 convergence 的历史尺度。末尾 completion marker 永远位于已跳过项清单之后，用于确认 CLI 输出完成并区分外部项部分跳过；宿主仍可能保留末尾而截断中段，因此宿主截断信号优先，Agent 只对任务所需且可能缺失的正文执行 `show`。compact 重入只列出配置文档 ID，不再次注入正文。
 
 ## Revision 与影响语义
 
@@ -73,7 +73,7 @@ code:
 
 revision 推进前必须确认 Git 可推进且目标 owner 的关联实现无 dirty；全量推进及 `--refresh-convergence` 全库快照刷新要求所有已映射实现表面 clean。正文仍成立的 owner 只刷新有效性锚点与核验时间。
 
-`status` 与 Viewer 共用 repository health 判定：原始 commits-behind 保留为 Git 历史可观测值，知识陈旧度只计其中触碰 implementation surface 的 relevant commit。behind 全为 metadata-only 时仍是 knowledge-clean，不能直接把 `behindHead > 0` 渲染成 stale；无法可靠计算 relevant 数量时必须保持 unknown/degraded，而不是乐观判 fresh。fingerprint 之后由 CLI 自己创建的纯 `llmdoc/meta.json` follow-up 因此不代表知识再次过期，重复收尾应成为 no-op。
+`status` 与 Viewer 共用 repository health 判定：原始 commits-behind 保留为 Git 历史可观测值，知识陈旧度只计其中触碰 implementation surface 的 relevant commit。因而“刚更新完仍落后一个提交”可能只是 fingerprint 创建的纯 `llmdoc/meta.json` follow-up；behind 全为 metadata-only 时仍是 knowledge-clean，不能直接渲染成 stale。无法可靠计算 relevant 数量时必须保持 unknown/degraded，重复收尾应成为 no-op。
 
 ## Hook 信号边界
 
