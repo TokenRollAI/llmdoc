@@ -55,6 +55,24 @@ This project uses llmdoc V3 as persistent engineering context.
 - `status` and `delta` assess staleness and impact; they are not retrieval
   steps.
 
+## Review before reuse
+
+Keep optional `review` metadata with each `show` document and the first returned
+`context --task` passage for each path. If you split or reorder passages, carry
+the warning to every consumer of that document. The `reasons` array can combine
+`dirty` (working tree or index), `committed` (mapped code differs from the
+document’s verified revision), `unverified` (no revision), `unknown` (Git
+evidence unavailable), and `prerequisite` (a direct local dependency needs
+checking). Inspect the named files or dependencies before applying the rule.
+Both `paths` and `prerequisites` contain up to three examples. Use `delta` for
+broader impact. Mounted documents are outside this check.
+
+Warnings count toward the task budget. An empty result with
+`reviewBudgetExceeded: true` means that the selected passages could not fit
+with their warnings. Increase the budget or use `show`. Startup and compact
+re-entry include up to three detailed local preload warnings and a count of
+any remaining warnings. Absence of a warning does not prove the rule correct.
+
 ## Knowledge boundary
 
 - Stable knowledge lives in tracked `llmdoc/`. Temporary investigations, caches,

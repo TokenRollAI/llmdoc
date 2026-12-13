@@ -190,6 +190,8 @@ export function readGitState(rootDir: string, baselineRevision: string | null): 
   let degradedReason: string | null = null;
   if (!headRevision) {
     degradedReason = isUnbornHead(rootDir) ? "HEAD has no commit (the current branch is unborn)." : "Unable to resolve the HEAD commit.";
+  } else if (!stagedPaths || !unstagedPaths || !untrackedPaths || !committedChangedPaths) {
+    degradedReason = "Git could not list changed paths.";
   } else if (baselineRevision && !baselineOid) {
     degradedReason = `baseline.revision does not exist in current Git history: ${baselineRevision}`;
   }
@@ -200,19 +202,20 @@ export function readGitState(rootDir: string, baselineRevision: string | null): 
     detached,
     inProgressOperation,
     baselineBehindHead,
-    committedChangedPaths,
-    stagedPaths,
-    unstagedPaths,
-    untrackedPaths,
+    committedChangedPaths: committedChangedPaths ?? [],
+    workingTreeUnavailable: !stagedPaths || !unstagedPaths || !untrackedPaths,
+    stagedPaths: stagedPaths ?? [],
+    unstagedPaths: unstagedPaths ?? [],
+    untrackedPaths: untrackedPaths ?? [],
     degradedReason
   };
 }
 
-export function readChangedPathsSince(rootDir: string, revision: string, headRevision: string): string[] {
+export function readChangedPathsSince(rootDir: string, revision: string, headRevision: string): string[] | null {
   const revOid = resolveCommitObjectId(rootDir, revision);
   const headOid = resolveCommitObjectId(rootDir, headRevision);
   if (!revOid || !headOid) {
-    return [];
+    return null;
   }
   return readNulPathList(rootDir, ["diff", "-z", "--name-only", "--no-renames", `${revOid}..${headOid}`, "--"]);
 }
@@ -263,7 +266,7 @@ export function readCommitsWithChangedPathsSince(
 }
 
 export function canAdvanceRevisions(gitState: GitState): { ok: true } | { ok: false; reason: string } {
-  if (!gitState.available || !gitState.headRevision) {
+  if (!gitState.available || !gitState.headRevision || gitState.workingTreeUnavailable) {
     return { ok: false, reason: gitState.degradedReason ?? "Git state is unavailable." };
   }
   if (gitState.inProgressOperation) {
@@ -282,18 +285,15 @@ function runGitSafeRaw(rootDir: string, args: string[]): string | null {
     cwd: rootDir,
     encoding: "utf8"
   });
-  if (result.status !== 0) {
+  if (result.status !== 0 || result.error) {
     return null;
   }
   return result.stdout;
 }
 
-function readNulPathList(rootDir: string, args: string[]): string[] {
+function readNulPathList(rootDir: string, args: string[]): string[] | null {
   const output = runGitSafeRaw(rootDir, args);
-  if (!output) {
-    return [];
-  }
-  return output.split("\0").filter(Boolean);
+  return output === null ? null : output.split("\0").filter(Boolean);
 }
 
 function readBehindCount(rootDir: string, baselineOid: string, headOid: string): number | null {
@@ -321,4 +321,44 @@ function detectInProgressOperation(rootDir: string): "merge" | "rebase" | "cherr
     return "cherry-pick";
   }
   return null;
+}
+
+// Reject moving refs and arbitrary ledger revision syntax on reads.
+export function isEvidenceRevision(revision: string): boolean {
+  return /^[0-9a-f]{4,64}$/i.test(revision);
+}
+
+// Read paths need only the working tree and one diff per distinct ledger
+// revision. Never fetch missing objects or mistake a failed Git call for [].
+export function readEvidencePaths(rootDir: string, revisions: Set<string>, deadline: number) {
+  const query = (args: string[]): string | null => {
+    const timeout = Math.ceil(deadline - performance.now());
+    if (timeout <= 0) return null;
+    const result = spawnSync("git", args, {
+      cwd: rootDir,
+      encoding: "utf8",
+      timeout,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
+      stdio: ["ignore", "pipe", "ignore"]
+    });
+    return result.status === 0 && !result.error ? result.stdout : null;
+  };
+  const committed = new Map<string, string[]>();
+  if (!fs.existsSync(path.join(rootDir, ".git"))) return { dirty: null, committed };
+  const status = query(["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"]);
+  const dirty = status === null ? null : parseGitPorcelainZ(status).map(entry => entry.path);
+  // The common case has a single anchor. Resolve HEAD within diff itself.
+  const head = revisions.size > 1 ? query(["rev-parse", "--verify", "HEAD"])?.trim() : "HEAD";
+  if (head) {
+    for (const revision of revisions) {
+      if (!isEvidenceRevision(revision)) continue;
+      if (revision === head) {
+        committed.set(revision, []);
+        continue;
+      }
+      const diff = query(["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", `${revision}^{commit}..${head}`, "--"]);
+      if (diff !== null) committed.set(revision, diff.split("\0").filter(Boolean));
+    }
+  }
+  return { dirty, committed };
 }

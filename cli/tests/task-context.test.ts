@@ -52,6 +52,7 @@ describe("task context", () => {
     add("refund.mdx", "# Billing\n## Duplicate refunds\nRequire an independent approval.\n\n~~~js\n## Duplicate refunds\nDo not quote this.");
     const result = await query("duplicate refunds");
     expect(result.passages).toEqual([{
+      review: { reasons: ["unverified"], paths: [], prerequisites: [] },
       path: "llmdoc/refund.mdx", heading: "Duplicate refunds", text: "Require an independent approval."
     }]);
   });

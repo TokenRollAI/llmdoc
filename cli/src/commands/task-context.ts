@@ -1,6 +1,7 @@
 import { CliError } from "../lib/errors.js";
 import { estimatePreloadTokens } from "../lib/markdown.js";
 import { getDocumentCodePaths } from "../lib/routing.js";
+import { formatReview, readReviews, type ReadReview } from "../lib/read-review.js";
 import { tokenizeQuery } from "../lib/search.js";
 import { loadWorkspace } from "../lib/workspace.js";
 import type { OutputOptions, ParsedDocument } from "../types.js";
@@ -15,11 +16,13 @@ const STOP = new Set([
 interface Passage {
   path: string;
   heading: string;
+  review?: ReadReview;
   text: string;
 }
 
-function formatPassage(item: Passage): string {
-  return `[${item.path}${item.heading ? " — " + item.heading : ""}]\n${item.text}`;
+export function formatPassage(item: Passage): string {
+  const note = item.review ? formatReview(item.review) + "\n" : "";
+  return `[${item.path}${item.heading ? " — " + item.heading : ""}]\n${note}${item.text}`;
 }
 
 // Score whole paragraphs. Dropping an oversized rule is preferable to
@@ -136,8 +139,30 @@ function selectTaskContext(documents: ParsedDocument[], task: string, budget = 6
 
 export function runTaskContext(options: OutputOptions & { cwd: string; task: string }) {
   if (options.cursor !== undefined) throw new CliError("Task context is a single selection. Use --budget or --limit instead of --cursor.");
-  const { documents } = loadWorkspace(options.cwd, { localOnly: true });
-  const result = selectTaskContext(documents, options.task, options.budget, options.limit);
+  const workspace = loadWorkspace(options.cwd, { localOnly: true });
+  const result = selectTaskContext(workspace.documents, options.task, options.budget, options.limit);
+  const selectedPaths = new Set(result.passages.map(item => item.path));
+  const reviews = readReviews(workspace, workspace.documents.filter(doc => selectedPaths.has(doc.repoPath)));
+  if (reviews.size) {
+    // Keep the selection bound even when a passage needs a caution. Never
+    // show a passage stripped of a required warning to make it fit.
+    result.estimatedTokens = 0;
+    result.passages = result.passages.filter(item => {
+      const id = item.path.slice("llmdoc/".length);
+      const review = reviews.get(id);
+      if (review) item.review = review;
+      const tokens = estimatePreloadTokens(formatPassage(item) + "\n\n");
+      if (result.estimatedTokens + tokens > result.budget) return false;
+      reviews.delete(id); // Warn once per returned document.
+      result.estimatedTokens += tokens;
+      return true;
+    });
+    if (!result.passages.length) {
+      return options.json
+        ? { ...result, reviewBudgetExceeded: true }
+        : "Selected passages need a review warning. Increase --budget or inspect the document with show.";
+    }
+  }
   if (options.json) return result;
   if (!result.passages.length) return "No matching local passages within budget. Try search or context --files.";
   return result.passages.map(formatPassage).join("\n\n");

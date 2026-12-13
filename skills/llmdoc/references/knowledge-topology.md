@@ -134,7 +134,7 @@ Write a compact retrieval promise. If lexical text misses, a single exact filena
 
 ### Task context
 
-Use `context --task "..." --json` for a short description with specific terms. It returns a single selection of local passages with document paths and headings. Defaults are three passages and an estimated 600 tokens including labels. Oversized passages are skipped. No cursor, external sources, query cache or telemetry. Keep secrets out of command arguments. A selection can miss needed prerequisites. Verify dependencies with `context --files` and `show`.
+Use `context --task "..." --json` for a short description with specific terms. It returns a single selection of local passages with document paths and headings. Defaults are three passages and an estimated 600 tokens including labels and review warnings. Oversized passages are skipped. No cursor, external sources, query cache or telemetry. Keep secrets out of command arguments. A selection can miss needed prerequisites. Verify dependencies with `context --files` and `show`.
 
 ### `code.paths`
 
@@ -267,3 +267,9 @@ When boundaries, names, or source locations change, rerun concept, file, and pre
 - Splitting by document size while breaking a coherent execution model
 - Assuming `validate` proves retrieval quality
 - Declaring sparse output healthy solely because every sentence passes the Stable Knowledge Gate
+
+### Checking a rule before reuse
+
+Local `show`, `context --task` and startup preload can flag **Review before use**. Check the named files against the rule. For a flagged direct prerequisite, open that document and check its sources first. When Git evidence or the verified revision is missing, inspect current code and tests. Use `delta` for wider impact. A quiet read cannot establish semantic correctness or check mounted sources.
+
+In JSON, preserve the optional `review` with the document or the first selected passage per path. Warnings count toward the task budget. If `reviewBudgetExceeded` is true, increase the budget or use `show`.

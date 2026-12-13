@@ -450,6 +450,19 @@
         }
       }
     },
+    "readReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reasons", "paths", "prerequisites"],
+      "properties": {
+        "reasons": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["dirty", "committed", "unverified", "unknown", "prerequisite"] }
+        },
+        "paths": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/path" } },
+        "prerequisites": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/path" } }
+      }
+    },
     "show": {
       "type": "object",
       "additionalProperties": false,
@@ -480,6 +493,7 @@
                 "type": "string",
                 "minLength": 1
               },
+              "review": { "$ref": "#/$defs/readReview" },
               "body": {
                 "type": "string"
               },
@@ -573,6 +587,7 @@
       "additionalProperties": false,
       "required": ["passages", "estimatedTokens", "budget"],
       "properties": {
+        "reviewBudgetExceeded": { "const": true },
         "passages": {
           "type": "array",
           "items": {
@@ -582,6 +597,7 @@
             "properties": {
               "path": { "$ref": "#/$defs/path" },
               "heading": { "type": "string" },
+              "review": { "$ref": "#/$defs/readReview" },
               "text": { "type": "string", "minLength": 1 }
             }
           }

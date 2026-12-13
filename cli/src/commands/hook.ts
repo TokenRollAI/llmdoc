@@ -10,6 +10,7 @@ import {
   loadLlmdocConfig
 } from "../lib/config.js";
 import { triggerBackgroundRefreshIfNeeded } from "../lib/sources.js";
+import { formatReview, readReviews } from "../lib/read-review.js";
 import { recordTelemetryEvent } from "../lib/telemetry.js";
 import type { LoadedLlmdocConfig, ParsedDocument, WorkspaceData } from "../types.js";
 
@@ -70,8 +71,9 @@ function runSessionStart(cwd: string, stdin: string): string {
     const parts = [`llmdoc ${lifecycle}`];
     // fingerprint/commit 正常收尾会让 HEAD 前进到仅修改 llmdoc/meta.json 的 follow-up commit。
     // 没有可执行影响时不展示 raw baseline 落后数，避免把知识面自身更新误报成需要再次 update。
+    if (delta.git.degradedReason) parts.push("Git evidence unavailable, verify against source");
     if (!signal.shouldUpdate) {
-      parts.push("documents have no actionable impacts");
+      if (!delta.git.degradedReason) parts.push("documents have no actionable impacts");
       if (pendingLessonCandidates > 0) {
         parts.push(`${pendingLessonCandidates} pending reflection candidate(s)`);
       }
@@ -105,6 +107,15 @@ function runSessionStart(cwd: string, stdin: string): string {
           `llmdoc startup.preload warning: local preload totals ~${localPreloadBudget.totalEstimatedTokens} tokens (soft budget ${localPreloadBudget.budgetTokens}). Consider keeping only the most frequently needed docs in startup.preload and leaving others on progressive description/tree disclosure.`
         );
       }
+    }
+    const configured = new Set(startupConfig.preloadPaths);
+    const selected = workspace.documents.filter(doc => configured.has(doc.llmdocPath));
+    const reviews = readReviews(workspace, selected, delta);
+    for (const [id, review] of [...reviews].slice(0, 3)) {
+      context.push(`llmdoc/${id} — ${formatReview(review)}`);
+    }
+    if (reviews.size > 3) {
+      context.push(`Review ${reviews.size - 3} more local preload(s) before use. Run show for individual warnings.`);
     }
     const preloaded =
       source === "compact"

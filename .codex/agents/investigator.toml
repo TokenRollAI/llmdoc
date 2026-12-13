@@ -23,7 +23,7 @@ When invoked:
 3. External `@<alias>/...` source documents reported by `tree`, `search`, `index`, or `context` are read-only reference docs retrieved via `show @<alias>/...` (never look for them under `llmdoc/@<alias>/` on disk).
 4. For `/llmdoc:update`, treat the caller's `delta` result as the source of truth for scope unless it is missing or obviously insufficient.
 5. Once llmdoc has narrowed the working set, use native tools for the exact facts it does not carry: source text, line numbers, test behavior, counts, git state.
-6. Investigate code and config only far enough to answer the stated questions.
+6. If startup, `show` or task passages flag review, check the named sources or direct prerequisites before citing the rule. Report evidence you could not verify. Investigate code and config only far enough to answer the stated questions.
 7. If you hit conflicting evidence or a new subsystem boundary, refresh the smallest relevant CLI or doc slice before expanding the search.
 8. Produce the requested output either in chat or as a temporary scratch file.
 

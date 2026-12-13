@@ -172,6 +172,7 @@ export interface GitState {
   inProgressOperation: "merge" | "rebase" | "cherry-pick" | null;
   baselineBehindHead: number | null;
   committedChangedPaths: string[];
+  workingTreeUnavailable?: boolean;
   stagedPaths: string[];
   unstagedPaths: string[];
   untrackedPaths: string[];

@@ -16,9 +16,9 @@ import DocsLayout from "../../../../layouts/DocsLayout.astro";
     <div><dt><code>tree</code></dt><dd>根文档与 topic 的动态地图。</dd></div>
     <div><dt><code>index [--topic …] [--kind …]</code></dt><dd>用于发现文档的 front matter 投影。</dd></div>
     <div><dt><code>search &lt;query&gt;</code></dt><dd>中文查询自动分词，按相关度选择摘要。文本未命中时，可用精确文件名或不含扩展名的名称查找 <code>code.paths</code>。CJK 二元组降级会明确标注。</dd></div>
-    <div><dt><code>context --task &lt;description&gt;</code></dt><dd>用不含敏感信息的任务简述选取本地段落。默认最多 3 段，含来源标签约 600 token。可用 <code>--limit</code> 和 <code>--budget</code> 调整。匹配不足时可能返回空结果。该模式不记录任务，也不分页。</dd></div>
+    <div><dt><code>context --task &lt;description&gt;</code></dt><dd>用不含敏感信息的任务简述选取本地段落。默认最多 3 段，含来源标签和复核提示约 600 token。可用 <code>--limit</code> 和 <code>--budget</code> 调整。若空结果带有 <code>reviewBudgetExceeded</code>，可提高预算或用 <code>show</code> 读全文。该模式不记录任务，也不分页。</dd></div>
     <div><dt><code>context --files &lt;src…&gt;</code></dt><dd>逐个把源码路径映射到 owner 文档与依赖前置，并报告未映射输入和缺失的本地或外部前置文档。</dd></div>
-    <div><dt><code>show &lt;path…&gt;</code></dt><dd>读取选中的文档正文。</dd></div>
+    <div><dt><code>show &lt;path…&gt;</code></dt><dd>读取选中的文档正文。正文或任务段落附带 <code>review</code> 时，先核对列出的文件或直接依赖。Git 证据不足时也会提示。检查仅覆盖本地文档。</dd></div>
     <div><dt><code>serve</code></dt><dd>在 <code>127.0.0.1</code> 启动本地 Viewer，查看文档结构、关系与状态。</dd></div>
   </dl>
 
@@ -59,7 +59,7 @@ import DocsLayout from "../../../../layouts/DocsLayout.astro";
     "preload": ["architecture.mdx", "api-client/contracts.mdx"]
   &#125;
 &#125;</code></pre>
-  <p><a href="/schemas/config.schema.json">已发布的 schema</a> 可供编辑器校验（<a href="/schemas/probes.schema.json">probes.schema.json</a> 用于校验可选 <code>llmdoc.probes.json</code>）。操作守则默认启用；将 <code>remindSkill</code> 设为 <code>false</code> 可关闭。冷启动预载保持声明顺序且不截断本地正文，同时通过 <code>preloadBudgetTokens</code>（默认 <code>4000</code>）在 <code>validate</code> 与冷启动给出软预算告警；估算会为中日韩文字加权。即使末尾标记可见，也应以宿主截断提示为准，用 <code>show</code> 补读需要的内容。compact 重入只列文档 ID，不重复注入正文。</p>
+  <p><a href="/schemas/config.schema.json">已发布的 schema</a> 可供编辑器校验（<a href="/schemas/probes.schema.json">probes.schema.json</a> 用于校验可选 <code>llmdoc.probes.json</code>）。操作守则默认启用；将 <code>remindSkill</code> 设为 <code>false</code> 可关闭。冷启动预载保持声明顺序且不截断本地正文，同时通过 <code>preloadBudgetTokens</code>（默认 <code>4000</code>）在 <code>validate</code> 与冷启动给出软预算告警；估算会为中日韩文字加权。即使末尾标记可见，也应以宿主截断提示为准，用 <code>show</code> 补读需要的内容。compact 重入列出文档 ID 和必要的复核提示，不重复注入正文。</p>
   <p><code>validate</code> 会拒绝非法或不存在的路径，并在去重规范化别名时产生 warning。hook 保持 fail-open：JSON/schema 无法读取时使用默认提醒；仅 preload 出错时保留合法的 <code>remindSkill</code> 选择并跳过 preload。</p>
   <p>CLI 自身的固定界面文案全部使用英文；中文查询与仓库文档内容仍完整支持并保持原文返回。</p>
 </DocsLayout>

@@ -23,6 +23,10 @@ CLI 是 V3 的 Runtime 实体:所有确定性、可测试、重复出现的工�
 | `llmdoc context --task <description>` | 根据任务选取带来源的本地段落，默认 3 段、估算 600 token，不改变冷启动配置，也不运行外部源和查询遥测 |
 | `llmdoc context --files <src...>` | **给 AI 的核心入口**:"我要改这些源码文件,应该先读哪些文档"——逐输入用 `code.paths` 反查 + requires 闭包,并独立报告 `unmappedFiles` |
 
+`show` 与 `context --task` 按本地单篇 `validatedRevision` 比较 HEAD，并检查工作区、暂存区及未跟踪文件。仅统计命中 `code.paths` 的实现路径，遵循 `.llmdocignore`。查询 Git 的时间预算合计 500 毫秒。缺少锚点、Git 不可用、映射代码有变化或直接本地依赖需要核对时，返回可选 `review`。两组样例 `paths` 和 `prerequisites` 各最多 3 条。外部源不使用消费仓库的 Git 记录。启动预载复用已有 `delta`。无提示不能保证语义正确。
+
+任务选段将提示计入预算，同一文档只在首个返回段落上提示。若因此所有入选段落都放不下，返回空数组和 `reviewBudgetExceeded: true`，可以增大预算或改用 `show`。
+
 搜索索引缓存于 `.llmdoc-tmp/cache/`,按 mtime/revision 增量重建,删除可再生。不做 embedding。完整短语优先于部分词项；发生 CJK bigram 降级时，文本输出会明确提示，JSON 的 `searchMode` 会暴露实际检索模式。
 
 仓库根可选 `.llmdocignore`(每行一个 minimatch pattern,`#` 注释,`dir/` 自动展开为 `dir/**`):匹配路径不参与 unmapped/dirty 信号,用于本地运行时文件、数据库等非知识面路径。

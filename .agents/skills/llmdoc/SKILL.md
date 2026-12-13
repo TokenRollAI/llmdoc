@@ -2,7 +2,7 @@
 name: llmdoc
 description: >-
   Default V3 operating skill for llmdoc-enabled projects. Route discovery —
-  selecting task context, locating contracts, judging blast radius, configuring
+  selecting task context, checking evidence, locating contracts, judging blast radius, configuring
   llmdoc.config.json (preload, budget, reminders, external @source/ mounts),
   running llmdoc eval probes, or offline /llmdoc:dream consolidation —
   through the llmdoc CLI instead of broad file crawling.
@@ -28,7 +28,7 @@ Before broad discovery (and when entering a new subsystem), pick one CLI entry p
 
 Use task context only when excerpts can replace a lookup. Do not add it to routine retrieval. If empty or incomplete, use search or file routing. Check the source before applying a rule. Skip this step when startup already supplied enough evidence.
 
-Once llmdoc narrows the working set, use native tools for live facts (source text, line numbers, tests, git state). Treat `code.paths` snippets as file hints. Check `missingPrerequisites` for gaps before relying on a dependency chain. Stop retrieving once context is sufficient.
+Once llmdoc narrows the working set, use native tools for live facts (source text, line numbers, tests, git state). Treat `code.paths` snippets as file hints. Check `missingPrerequisites` for gaps before relying on a dependency chain. When startup, `show` or task excerpts flag review, verify the relevant source or prerequisite before relying on the rule. Silence does not prove correctness. Stop retrieving once context is sufficient.
 
 Maintenance commands are not routine retrieval: use `delta` for `/llmdoc:update`, `dream --report` / `dream --check` for `/llmdoc:dream` (and external Harness cron), and `eval` for `llmdoc.probes.json`.
 

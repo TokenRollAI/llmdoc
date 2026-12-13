@@ -138,10 +138,16 @@ counts, and Git state.
 
 `context --task` selects up to three whole passages from local documents after
 the task is known. Use a short, non-sensitive description. The default budget
-is 600 estimated tokens including source labels. Adjust it with `--budget`
+is 600 estimated tokens including source labels and review warnings. Adjust it with `--budget`
 and `--limit`. Weak matches or a tight budget can yield no passages. Fall back
 to `search` or `context --files`, then use `show` to verify the full rule.
 This mode has no cursor, does not log the task and leaves startup preload alone.
+
+If `show`, task passages or startup preload flag **Review before use**, check the
+listed files or direct prerequisites before applying the rule. For example,
+a change to a mapped retry handler calls for checking the retry policy. A
+missing verification record or unavailable Git history also warrants a check.
+The local check skips mounted sources. Silence does not prove correctness.
 
 `context --files` evaluates every input independently and reports
 `unmappedFiles`. Check `missingPrerequisites` for missing local or external dependencies.

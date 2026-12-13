@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { formatPassage } from "../../cli/dist/commands/task-context.js";
 import { preload } from "./cases.mjs";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -61,7 +62,7 @@ export function taskSelection(dir, description) {
 
 export function selectionIdentity(selection) {
   const code = createHash("sha256");
-  for (const file of ["commands/task-context", "lib/search", "lib/markdown", "lib/routing", "lib/workspace"]) {
+  for (const file of ["commands/task-context", "lib/search", "lib/markdown", "lib/routing", "lib/workspace", "lib/read-review", "lib/git", "lib/state"]) {
     code.update(fs.readFileSync(path.join(root, "cli/dist", file + ".js")));
   }
   return {
@@ -82,7 +83,7 @@ export function taskPrompt(dir, task, arm, selection) {
     instructions.push("Historical repository knowledge is available on demand. Before broad exploration use node cli/dist/bin/llmdoc.js with tree, search, context --files, or show. Check claims against this source snapshot.");
     if (arm === "adaptive") {
       for (const item of selection.passages) {
-        instructions.push(`[${item.path}${item.heading ? " — " + item.heading : ""}]\n${item.text}`);
+        instructions.push(formatPassage(item));
       }
     } else if (arm !== "ondemand") {
       const ids = arm === "preload" ? preload : task.evidence.map(([id]) => id);

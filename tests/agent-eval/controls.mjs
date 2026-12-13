@@ -23,6 +23,10 @@ export function verifyControls(tasks = Object.keys(cases)) {
           assert.equal(new Set(prompts).size, 4);
           const selection = taskSelection(dir, task.prompt);
           const adaptive = taskPrompt(dir, task, "adaptive", selection);
+          // Archives intentionally have no Git history. Each selected owner
+          // must carry its warning into the actual prompt exactly once.
+          const owners = new Set(selection.passages.map(p => p.path));
+          assert.equal(adaptive.split("Review before use: Git evidence unavailable").length - 1, owners.size);
           const hits = task.evidence.filter(([id, term]) =>
             selection.passages.some(p => p.path === "llmdoc/" + id && p.text.includes(term)));
           assert.ok(hits.length > 0, name + " missed all annotated evidence");

@@ -3,6 +3,11 @@
   "schema": "llmdoc.probes/v1",
   "concept": [
     {
+      "query": "读取复核 validatedRevision 直接依赖",
+      "expectOwner": "cli-runtime/state-and-validation.mdx",
+      "maxRank": 1
+    },
+    {
       "query": "context --task 本地段落 预算",
       "expectOwner": "cli-runtime/retrieval-and-mutation.mdx",
       "maxRank": 1
@@ -74,6 +79,10 @@
     }
   ],
   "file": [
+    {
+      "path": "cli/src/lib/read-review.ts",
+      "expectOwner": "cli-runtime/state-and-validation.mdx"
+    },
     {
       "path": "cli/src/commands/task-context.ts",
       "expectOwner": "cli-runtime/retrieval-and-mutation.mdx"
