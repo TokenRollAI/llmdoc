@@ -1,5 +1,5 @@
 ---
-description: search/context 渐进检索、关系 ID 规范化，以及结构改写和 commit 的安全事务边界。
+description: search、context --files/--task 渐进检索、关系 ID 规范化，以及结构改写和 commit 的安全边界。
 kind: reference
 relations:
   related:
@@ -28,6 +28,7 @@ code:
     - cli/src/commands/search.ts
     - cli/src/lib/search.ts
     - cli/src/commands/context.ts
+    - cli/src/commands/task-context.ts
     - cli/src/commands/new.ts
     - cli/src/commands/adopt.ts
     - cli/src/commands/mv.ts
@@ -54,6 +55,7 @@ code:
     - cli/tests/sources-cli.test.ts
     - cli/tests/search-cjk.test.ts
     - cli/tests/cold-start.test.ts
+    - cli/tests/task-context.test.ts
     - cli/schemas/output.schema.json
     - cli/schemas/probes.schema.json
 ---
@@ -65,6 +67,8 @@ code:
 读取面按“地图/索引或搜索/正文”渐进披露，任一层都允许停止。所有只读命令（`tree`、`index`、`search`、`show`、`context`）统一支持 `@<alias>/<path>` 外部知识源，但保持本地与外部清晰分离：`tree --docs` 将外部源单独分组展示，避免混入本地 `llmdoc/` 树；`context --files` 对 `path` 源按子树相对路径匹配、对 `git` 源按仓库相对 glob 匹配，并为每个输入独立反查 owner 与 `requires` 闭包。缺失的本地或外部前置统一通过 `missingPrerequisites` 暴露，未命中本地 owner 的文件必须继续出现在 `unmappedFiles` 中，绝不能被外部命中掩盖。文本与 JSON 输出共用语义契约，避免宿主分叉。
 
 `search` 先做中文词法分段，使连续 CJK 查询不依赖人工空格；词法零召回时，单个精确文件名或 stem 可返回 literal `code.paths` 定位提示，CJK 查询才降级到确定性的 bigram。路径提示只证明 owner 位置，不证明正文已回答问题；降级必须在文本与 JSON 中显式暴露。摘要从正文中选择覆盖高权重查询词的有界窗口，避免首个弱命中或长行截断掩盖真正证据。
+
+`context --task` 是任务到达后可选的本地选段入口，用任务文本从本地文档中确定性选择少量完整段落，并连同文档路径与章节来源返回。它不拉取或检索 `sources`、不写 search cache/telemetry，也不改变 SessionStart 与 startup preload 约定。段落必须整体落入预算，过大段落、弱匹配或预算不足时宁可返回空并引导调用者回到 `search` / `context --files` / `show`；结果只是相关证据候选，不承诺包含 owner 的完整 `requires` 闭包，应用规则前仍需沿文件路由或正文核对前置条件。该入口不接受 cursor，也不与 `--files` 混用。
 
 外部源文档只在内存中参与检索，消费仓库的 `.llmdoc-tmp/cache/search-index.json` 与 `.llmdoc-tmp/telemetry/access.jsonl` 严格只持久化本地文档。遥测全程 fail-open，并以目录/文件防符号链接、常规文件复核与并发锁保护写入；Git 仓库只有在日志已被忽略且未被追踪时才落盘。search/context 只记录实际返回页中的本地摘要 ID，只有 `show` 计入主动正文读取。普通有命中的 lexical 查询不持久化原文；零命中或 CJK 降级查询保留经过清洗的短样本供 Dream 复验。旧遥测没有分页证据，不能把其中的候选 IDs 回填成展示或读取事实；任何路径都不得保存 `@source/` 查询、正文或对话原文。
 

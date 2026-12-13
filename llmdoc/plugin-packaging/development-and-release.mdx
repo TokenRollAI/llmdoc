@@ -44,6 +44,8 @@ CLI 命令、配置/输出 schema 或 hook 语义变化必须在同一 change-se
 
 CI 中的 `eval:agents` 步骤只运行离线判分器与指标测试，不调用模型、外部网络或账号额度；这不代表整个构建流水线没有 registry 等网络依赖。真实模型对照必须由维护者显式传入 `--live`、model 和 task，保留独立会话与分组顺序轮换；它是有成本且随模型和缓存波动的 opt-in 实验，单题通过或小样本差异不能升级为通用收益结论。评测脚本属于仓库内部维护面，并通过 export-ignore 排除在公开包之外。
 
+真实评测的 `--adaptive` 模式只比较同一历史快照和题面的 on-demand 与自动选段两组，自动组用当前构建的 `context --task` 从同期知识选段；隐藏 evidence 仅用于离线校准，不能进入选择输入。空选段必须退化为与 on-demand 相同的提示，准备时间与 passage token 单独报告，收益和损失均以同轮 on-demand 为配对基线。候选只允许把 `cli/src/**/*.ts` 复制到干净评分副本，脚本、测试、构建产物和当前仓知识不得跨过隔离边界。
+
 ## Lifecycle hook 发布验证
 
 hook 的发布边界包含宿主 cwd 中的 npm package 解析、发布包的 bin 链接和 CLI 启动，而不只是 `hook` 命令进入后的业务逻辑。发布验证必须从 `hooks/hooks.json` 读取并执行真实 lifecycle 命令，在可见同名 local/`file:` 依赖的消费方环境中确认 alias 仍选择发布 runtime，并验证 SessionStart 的文本与 Stop/PreCompact 的 JSON 契约。静态命令前缀检查、直接运行仓库 `dist` 或只调用内部 hook handler 都不能替代这项验证，因为它们绕过了发生遮蔽的启动层。
