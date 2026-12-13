@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -473,7 +474,7 @@ code:
     expect(deltaJson.impacted.some((item) => item.path === "llmdoc/api-client/error-model.mdx")).toBe(true);
   });
 
-  test("fingerprint updates selected docs only, blocks dirty code, and all-mode advances baseline unless detached", async () => {
+  test("fingerprint scopes updates, blocks mapped changes and accepts unmapped files and detached HEAD", async () => {
     const rootDir = createFixture();
     writeRepoFile(rootDir, "src/api/retry.ts", "export function isRetryable() { return false; }\n");
     commitAll(rootDir, "retry update");
@@ -498,10 +499,15 @@ code:
     expect(blockedAll.exitCode).toBe(1);
     expect(blockedAll.stdout).toContain("api-client/error-model.mdx");
 
-    stageFile(rootDir, "src/api/errors.ts");
-    commitAll(rootDir, "error update");
+    execFileSync("git", ["commit", "-qm", "error update", "--", "src/api/errors.ts"], { cwd: rootDir });
+    const unmappedStatus = () => execFileSync("git", ["status", "--porcelain", "--", "src/unmapped.ts"], {
+      cwd: rootDir, encoding: "utf8"
+    }).trim();
+    expect(unmappedStatus()).toBe("?? src/unmapped.ts");
     // 与任何文档 code.paths 无关的 untracked 文件不阻塞全量 fingerprint。
     const all = await runCli(["fingerprint", "--all", "--json"], rootDir);
+    expect(all.exitCode).toBe(0);
+    expect(unmappedStatus()).toBe("?? src/unmapped.ts");
     const allJson = JSON.parse(all.stdout) as { baselineRevision: string };
     const afterAll = readMeta(rootDir);
     expect(afterAll.baseline.revision).toBe(allJson.baselineRevision);
@@ -1364,6 +1370,17 @@ code:
     // llmdoc 写集仍 dirty,修复源码后可直接重跑 commit
     const porcelain = spawnSync("git", ["status", "--porcelain", "--", "llmdoc"], { cwd: rootDir, encoding: "utf8" }).stdout;
     expect(porcelain.trim()).not.toBe("");
+
+    execFileSync("git", ["restore", "--worktree", "--", "src/api/retry.ts"], { cwd: rootDir });
+    const unrelated = "export const unrelated = true;\n";
+    writeRepoFile(rootDir, "src/unmapped.ts", unrelated);
+    const retry = await runCli(["commit", "--all", "--json", "-m", "update"], rootDir);
+    expect(retry.exitCode).toBe(0);
+    expect(JSON.parse(retry.stdout).commits).toHaveLength(2);
+    expect(execFileSync("git", ["status", "--porcelain", "--", "src/unmapped.ts"], {
+      cwd: rootDir, encoding: "utf8"
+    }).trim()).toBe("?? src/unmapped.ts");
+    expect(fs.readFileSync(path.join(rootDir, "src/unmapped.ts"), "utf8")).toBe(unrelated);
   });
 
   test("adopt registers existing mdx into meta.json losslessly and idempotently", async () => {

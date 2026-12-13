@@ -5,14 +5,17 @@ import { execFileSync } from "node:child_process";
 import { cases } from "./cases.mjs";
 import { verifyControls } from "./controls.mjs";
 import { summary } from "./metrics.mjs";
+import { reviewArms } from "./review.mjs";
 import { trial } from "./trials.mjs";
 import { arms as defaults, root } from "./workspace.mjs";
 
 const { values: args } = parseArgs({ options: {
-  adaptive: { type: "boolean" }, live: { type: "boolean" }, task: { type: "string" }, model: { type: "string" },
+  review: { type: "boolean" }, adaptive: { type: "boolean" }, live: { type: "boolean" }, task: { type: "string" }, model: { type: "string" },
   repeat: { type: "string", default: "1" }, timeout: { type: "string", default: "300" }
 } });
-const arms = args.adaptive ? ["ondemand", "adaptive"] : defaults;
+if (args.review && args.adaptive) throw new Error("Choose --review or --adaptive.");
+if (args.review && args.task !== "preflight") throw new Error("--review requires --task preflight");
+const arms = args.review ? reviewArms : args.adaptive ? ["ondemand", "adaptive"] : defaults;
 const tasks = args.task && args.task !== "all" ? [args.task] : Object.keys(cases);
 if (tasks.some(t => !Object.hasOwn(cases, t))) throw new Error("Unknown task. Choose " + Object.keys(cases).join(", "));
 if (args.live && (!args.model || !args.task)) throw new Error("--live requires --model and --task (name or all)");

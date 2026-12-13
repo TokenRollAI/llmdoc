@@ -1,7 +1,7 @@
 import { arms } from "./workspace.mjs";
 
 // Keep aggregate usage only. Never persist the command text, responses or patches.
-export function eventCounter() {
+export function eventCounter(observer) {
   const metrics = { commands: 0, retrievalCommands: 0, input: null, cached: null, output: null };
   let complete = false;
   let failed = false;
@@ -19,12 +19,13 @@ export function eventCounter() {
       }
       if (event.type === "turn.failed") failed = true;
       if (event.type === "item.completed" && event.item?.type === "command_execution") {
+        observer?.observe(event.item);
         metrics.commands++;
         if (/llmdoc\.js\b.*\b(tree|index|search|context|show)\b/.test(event.item.command ?? "")) metrics.retrievalCommands++;
       }
     },
     finish(code, timeout) {
-      return { ...metrics, status: timeout ? "timeout" : code === 0 && complete && !failed ? "completed" : "agent_error" };
+      return { ...metrics, ...observer?.result(), status: timeout ? "timeout" : code === 0 && complete && !failed ? "completed" : "agent_error" };
     }
   };
 }
@@ -64,6 +65,12 @@ export function summary(rows, groups = arms) {
     }
     return {
       arm, attempts: group.length, scored: valid.length, passed: valid.filter(row => row.status === "pass").length,
+      ...(valid.some(row => Object.hasOwn(row, "originalPassed")) ? {
+        originalPassed: valid.filter(row => row.originalPassed).length,
+        unmappedScored: valid.filter(row => typeof row.unmappedPassed === "boolean").length,
+        unmappedPassed: valid.filter(row => row.unmappedPassed).length,
+        originalOnly: valid.filter(row => row.originalPassed && row.unmappedPassed === false).length
+      } : {}),
       errors: group.length - valid.length, pairs: pairs.length, unpaired: valid.length - pairs.length, wins, losses,
       deltaPreparationMs: median(pairs, "preparationMs"), deltaTotalMs: median(pairs, "totalMs"),
       deltaMs: median(pairs, "ms"), deltaInput: median(pairs, "input"), deltaCached: median(pairs, "cached"),

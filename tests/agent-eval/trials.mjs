@@ -5,17 +5,18 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { build, prepare, run, selectionIdentity, taskPrompt, taskSelection, temporary, toolPath } from "./workspace.mjs";
 import { cases } from "./cases.mjs";
+import { reviewArms, reviewPrompt, evidenceObserver } from "./review.mjs";
 import { eventCounter } from "./metrics.mjs";
 
 const judge = fileURLToPath(new URL("./judge.mjs", import.meta.url));
 
-export async function codex(dir, prompt, { timeout, model }) {
+export async function codex(dir, prompt, { timeout, model, review }) {
   const args = [
     "exec", "--ignore-user-config", "--ephemeral", "--json", "--skip-git-repo-check",
     "--sandbox", "workspace-write", "--model", model,
     "-c", 'model_reasoning_effort="low"', "-c", "project_doc_max_bytes=0", "-"
   ];
-  const counter = eventCounter();
+  const counter = eventCounter(review ? evidenceObserver() : undefined);
   const child = spawn("codex", args, {
     cwd: dir, stdio: ["pipe", "pipe", "pipe"], detached: true,
     env: { HOME: process.env.HOME, PATH: toolPath, CODEX_HOME: process.env.CODEX_HOME, TMPDIR: dir }
@@ -82,7 +83,14 @@ export async function trial(task, arm, repeat, options, solve = codex) {
     build(dir);
     const started = performance.now();
     const selection = arm === "adaptive" ? taskSelection(dir, spec.prompt) : undefined;
-    const prompt = taskPrompt(dir, spec, arm, selection);
+    const review = reviewArms.includes(arm);
+    const experiment = review ? reviewPrompt(dir, spec, arm) : undefined;
+    const prompt = experiment?.prompt ?? taskPrompt(dir, spec, arm, selection);
+    if (experiment) {
+      row.promptSha256 = experiment.promptSha256;
+      row.availableReviewReason = "unknown";
+      row.warningShown = Boolean(experiment.warning);
+    }
     row.preparationMs = Math.round(performance.now() - started);
     if (selection) {
       Object.assign(row, selectionIdentity(selection));
@@ -91,18 +99,23 @@ export async function trial(task, arm, repeat, options, solve = codex) {
     }
     row.promptBytes = Buffer.byteLength(prompt);
     const start = performance.now();
-    const result = await solve(dir, prompt, options);
+    const result = await solve(dir, prompt, { ...options, review });
     Object.assign(row, result, { ms: Math.round(performance.now() - start) });
     if (row.status !== "completed") return row;
     const clean = temporary();
     try {
       prepare(clean, base);
       transfer(dir, clean);
-      const raw = run(clean, "codex", ["sandbox", "-c", 'sandbox_mode="workspace-write"', "--", process.execPath, judge, task],
+      const raw = run(clean, "codex", ["sandbox", "-c", 'sandbox_mode="workspace-write"', "--", process.execPath, judge, task, ...(review ? ["--review"] : [])],
         { timeout: 90000 });
       const outcome = JSON.parse(raw);
-      row.status = outcome.passed ? "pass" : "fail";
-      if (!outcome.passed) row.failure = outcome.failure;
+      if (review) {
+        row.originalPassed = outcome.passed;
+        row.unmappedPassed = outcome.unmapped?.passed ?? null;
+        if (outcome.unmapped && !outcome.unmapped.passed) row.unmappedFailure = outcome.unmapped.failure;
+      }
+      row.status = outcome.passed && (!review || row.unmappedPassed) ? "pass" : "fail";
+      if (row.status === "fail") row.failure = outcome.failure ?? row.unmappedFailure;
     } finally {
       fs.rmSync(clean, { recursive: true, force: true });
     }

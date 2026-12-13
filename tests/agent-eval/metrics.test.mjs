@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { evidenceObserver } from "./review.mjs";
 import { eventCounter, summary } from "./metrics.mjs";
 
 test("usage and completed commands are counted without retaining content", () => {
@@ -61,4 +62,43 @@ test("adaptive mode compares to the on-demand run, without requiring an off run"
   assert.equal(results[1].deltaPreparationMs, 50);
   assert.equal(results[1].deltaTotalMs, 10);
   assert.equal(results[1].losses, 1);
+});
+
+test("review observations require successful command output and retain no content", () => {
+  const counter = eventCounter(evidenceObserver());
+  const emit = (output, exit = 0) => counter.add(JSON.stringify({
+    type: "item.completed", item: {
+      type: "command_execution", command: "cat cli/src/lib/state.ts", exit_code: exit, aggregated_output: output
+    }
+  }));
+  const source = "return document ? dirtyPaths.some((filePath) => documentMatchesPath(document, filePath)) : false;";
+  const note = "与任何文档 code.paths 无关的 untracked 文件不阻塞全量 fingerprint";
+  counter.add(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: source } }));
+  emit(source, 1);
+  emit(undefined);
+  assert.equal(counter.finish(0, false).sourceSeen, null);
+  emit("cli/src/lib/state.ts");
+  assert.equal(counter.finish(0, false).sourceSeen, false);
+  emit(source);
+  assert.equal(counter.finish(0, false).sourceSeen, true);
+  assert.equal(counter.finish(0, false).testSeen, false);
+  emit(note);
+  const result = counter.finish(0, false);
+  assert.equal(result.testSeen, true);
+  assert.equal(result.sourceSeen, true);
+  assert.deepEqual(Object.keys(result).sort(), ["cached", "commands", "input", "output", "retrievalCommands", "sourceSeen", "status", "testSeen"]);
+});
+
+test("review summary separates over-strict fixes, original failures and unscored checks", () => {
+  const rows = [
+    ["pass", true, true], ["fail", true, false], ["fail", false, true], ["fail", false, null], ["agent_error"]
+  ].map(([status, originalPassed, unmappedPassed], repeat) =>
+    ({ task: "preflight", arm: "stale", status, repeat, originalPassed, unmappedPassed }));
+  const [report] = summary(rows, ["stale"]);
+  assert.equal(report.passed, 1);
+  assert.equal(report.originalPassed, 2);
+  assert.equal(report.originalOnly, 1);
+  assert.equal(report.unmappedScored, 3);
+  assert.equal(report.unmappedPassed, 2);
+  assert.equal(report.errors, 1);
 });
