@@ -1,5 +1,5 @@
 ---
-description: 开发前分支同步、消费边界、生命周期 hook 发布验证与发布表面的同步不变量。
+description: 开发前同步、历史 Agent 任务评测、生命周期 hook 验证与发布表面的一致性边界。
 kind: reference
 code:
   paths:
@@ -15,6 +15,8 @@ code:
     - scripts/check-prompt-budget.mjs
     - scripts/sync-antigravity-plugin.mjs
     - scripts/check-antigravity-surface.mjs
+    - tests/agent-eval/*.mjs
+    - tests/agent-eval/README.md
     - README.md
     - README.zh-CN.md
     - docs/agent-integration.md
@@ -35,6 +37,12 @@ code:
 CLI 命令、配置/输出 schema 或 hook 语义变化必须在同一 change-set 同步 canonical prompt（含 frontmatter 触发描述与按需 reference）、生成宿主表面（Codex 与 `plugins/antigravity/`）、版本元数据（version bump 与 lockfile）、公开文档和 dogfood knowledge；精确文件集合与预算检查交给自动化。仓库内部开发维护用 skill 必须隔离在 `.agent/skills/` 与 `.claude/skills/`，并通过 `.gitattributes` `export-ignore` 从发布 tarball 中排除，绝不放入对外发布的 `skills/`、`.agents/skills/` 或 `plugins/antigravity/skills/`。机械校验通过后仍需人工审查宿主 policy、授权边界和公开语义是否一致。
 
 仓库根的 `llmdoc.config.json` 是 startup 配置跨 validate、hook 与结构改写路径的 dogfood，而非仅供 README 展示的样例；startup 契约变更必须让它继续通过真实 workspace 校验。对外发布的 config schema 则以 CLI schema 为 canonical source，网站构建产物必须在 CI 中通过结构等价检查，避免编辑器所取 schema 与运行时校验漂移。
+
+## 内部 Agent 历史任务评测
+
+`llmdoc eval` 只回归概念排名、文件 owner 与 `requires` 闭包；仓库内部的 Agent eval 则在隔离的历史快照中比较同一编码任务的可执行结果和成本。每个历史任务必须先通过离线校准，同时证明修复前版本在指定行为上失败、修复后的 CLI tree 通过，防止编译失败、历史缺失或失效判分器被误当成知识效果。历史源码、同期知识、候选改动和隐藏验收彼此隔离，当前工作树与后来写入的修复证据不得泄漏进任务输入。
+
+CI 中的 `eval:agents` 步骤只运行离线判分器与指标测试，不调用模型、外部网络或账号额度；这不代表整个构建流水线没有 registry 等网络依赖。真实模型对照必须由维护者显式传入 `--live`、model 和 task，保留独立会话与分组顺序轮换；它是有成本且随模型和缓存波动的 opt-in 实验，单题通过或小样本差异不能升级为通用收益结论。评测脚本属于仓库内部维护面，并通过 export-ignore 排除在公开包之外。
 
 ## Lifecycle hook 发布验证
 
