@@ -1,41 +1,41 @@
 {
   "schema": "llmdoc.meta/v3",
   "baseline": {
-    "revision": "000def1d534875c409e292556d092efc7a9a015a",
-    "verifiedAt": "2026-12-13T07:47:37.606Z"
+    "revision": "550a9db546ad4205cb01eff8f961f695fd300bb0",
+    "verifiedAt": "2026-12-13T08:02:19.080Z"
   },
   "documents": {
     "architecture.mdx": {
-      "validatedRevision": "000def1d534875c409e292556d092efc7a9a015a",
-      "verifiedAt": "2026-12-13T07:47:37.606Z"
+      "validatedRevision": "550a9db546ad4205cb01eff8f961f695fd300bb0",
+      "verifiedAt": "2026-12-13T08:02:19.080Z"
     },
     "cli-runtime/state-and-validation.mdx": {
-      "validatedRevision": "000def1d534875c409e292556d092efc7a9a015a",
-      "verifiedAt": "2026-12-13T07:47:37.606Z"
+      "validatedRevision": "550a9db546ad4205cb01eff8f961f695fd300bb0",
+      "verifiedAt": "2026-12-13T08:02:19.080Z"
     },
     "cli-runtime/retrieval-and-mutation.mdx": {
-      "validatedRevision": "000def1d534875c409e292556d092efc7a9a015a",
-      "verifiedAt": "2026-12-13T07:47:37.606Z"
+      "validatedRevision": "550a9db546ad4205cb01eff8f961f695fd300bb0",
+      "verifiedAt": "2026-12-13T08:02:19.080Z"
     },
     "plugin-packaging/claude-and-codex.mdx": {
-      "validatedRevision": "000def1d534875c409e292556d092efc7a9a015a",
-      "verifiedAt": "2026-12-13T07:47:37.606Z"
+      "validatedRevision": "550a9db546ad4205cb01eff8f961f695fd300bb0",
+      "verifiedAt": "2026-12-13T08:02:19.080Z"
     },
     "plugin-packaging/development-and-release.mdx": {
-      "validatedRevision": "000def1d534875c409e292556d092efc7a9a015a",
-      "verifiedAt": "2026-12-13T07:47:37.606Z"
+      "validatedRevision": "550a9db546ad4205cb01eff8f961f695fd300bb0",
+      "verifiedAt": "2026-12-13T08:02:19.080Z"
     },
     "workflows/init-and-update.mdx": {
-      "validatedRevision": "000def1d534875c409e292556d092efc7a9a015a",
-      "verifiedAt": "2026-12-13T07:47:37.606Z"
+      "validatedRevision": "550a9db546ad4205cb01eff8f961f695fd300bb0",
+      "verifiedAt": "2026-12-13T08:02:19.080Z"
     },
     "workflows/prune-and-upgrade.mdx": {
-      "validatedRevision": "000def1d534875c409e292556d092efc7a9a015a",
-      "verifiedAt": "2026-12-13T07:47:37.606Z"
+      "validatedRevision": "550a9db546ad4205cb01eff8f961f695fd300bb0",
+      "verifiedAt": "2026-12-13T08:02:19.080Z"
     },
     "website/product-and-deployment.mdx": {
-      "validatedRevision": "000def1d534875c409e292556d092efc7a9a015a",
-      "verifiedAt": "2026-12-13T07:47:37.606Z"
+      "validatedRevision": "550a9db546ad4205cb01eff8f961f695fd300bb0",
+      "verifiedAt": "2026-12-13T08:02:19.080Z"
     }
   },
   "convergence": {
