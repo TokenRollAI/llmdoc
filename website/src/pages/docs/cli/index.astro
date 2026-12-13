@@ -14,8 +14,8 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
   <dl class="commands">
     <div><dt><code>tree</code></dt><dd>Dynamic map of root documents and topics.</dd></div>
     <div><dt><code>index [--topic …] [--kind …]</code></dt><dd>Front-matter projection for document discovery.</dd></div>
-    <div><dt><code>search &lt;query&gt;</code></dt><dd>Lexical search across tracked knowledge, with Chinese word segmentation and an explicitly reported CJK-bigram fallback after zero lexical recall.</dd></div>
-    <div><dt><code>context --files &lt;src…&gt;</code></dt><dd>Map each source path to owner documents and required prerequisites, while reporting unmapped inputs explicitly.</dd></div>
+    <div><dt><code>search &lt;query&gt;</code></dt><dd>Search with Chinese word segmentation and ranked snippets. On a text miss, try an exact filename or stem for a <code>code.paths</code> hint. CJK bigram fallback is labeled.</dd></div>
+    <div><dt><code>context --files &lt;src…&gt;</code></dt><dd>Map each source path to owner documents and required prerequisites, reporting unmapped inputs and missing local or external prerequisites.</dd></div>
     <div><dt><code>show &lt;path…&gt;</code></dt><dd>Read selected document bodies.</dd></div>
     <div><dt><code>serve</code></dt><dd>Start the local Viewer on <code>127.0.0.1</code> to inspect document structure, relations, and status.</dd></div>
   </dl>
@@ -57,7 +57,7 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
     "preload": ["architecture.mdx", "api-client/contracts.mdx"]
   &#125;
 &#125;</code></pre>
-  <p>The <a href="/schemas/config.schema.json">published schema</a> enables editor validation (and <a href="/schemas/probes.schema.json">probes.schema.json</a> validates optional <code>llmdoc.probes.json</code>). Operating guidance is enabled by default; set <code>remindSkill</code> to <code>false</code> to disable it. Cold-start preload preserves declaration order without truncating local bodies, while <code>preloadBudgetTokens</code> (default <code>4000</code>) emits a soft warning in <code>validate</code> and cold SessionStart when local preload grows large. A final completion marker exposes likely host-side truncation; compact re-entry lists document IDs without injecting their bodies again.</p>
+  <p>The <a href="/schemas/config.schema.json">published schema</a> enables editor validation (and <a href="/schemas/probes.schema.json">probes.schema.json</a> validates optional <code>llmdoc.probes.json</code>). Operating guidance is enabled by default; set <code>remindSkill</code> to <code>false</code> to disable it. Cold-start preload preserves declaration order without truncating local bodies, while <code>preloadBudgetTokens</code> (default <code>4000</code>) emits a soft warning in <code>validate</code> and cold SessionStart when local preload grows large. The estimate weights CJK characters more heavily. Host truncation notices override the final marker. Use <code>show</code> to recover needed passages. Compact re-entry lists document IDs without injecting their bodies again.</p>
   <p><code>validate</code> rejects invalid or missing paths and warns while deduplicating normalized aliases. The hook remains fail-open: unreadable JSON/schema uses the default reminder, while preload-only errors preserve a valid <code>remindSkill</code> choice and skip preload.</p>
   <p>All fixed CLI interface text is English. Chinese queries and repository document content remain supported and are returned unchanged.</p>
 </DocsLayout>

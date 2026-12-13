@@ -51,10 +51,12 @@ export function runContext(options: ContextOptions): unknown {
     }
   }
 
-  const { sourceImpacted, impacted, prerequisites, missingPrerequisites } = resolveContextFiles(workspace, normalizedFiles, {
+  const resolved = resolveContextFiles(workspace, normalizedFiles, {
     includeSources: true,
     prematchedLocal
   });
+  const { sourceImpacted, impacted, prerequisites } = resolved;
+  const missingPrerequisites = [...resolved.missingPrerequisites, ...resolved.missingLocalPrerequisites];
   const rows = [
     ...impacted.map((document) => ({ role: "impacted" as const, document })),
     ...prerequisites.map((document) => ({ role: "requires" as const, document }))
@@ -67,7 +69,7 @@ export function runContext(options: ContextOptions): unknown {
 
   recordTelemetryEvent(workspace.rootDir, {
     type: "context",
-    docs: localImpacted.map((document) => document.llmdocPath),
+    docs: result.items.filter(({ document }) => !document.sourceName).map(({ document }) => document.llmdocPath),
     unmapped: unmappedFiles
   });
 
@@ -95,7 +97,7 @@ export function runContext(options: ContextOptions): unknown {
     }
   }
   if (missingPrerequisites.length > 0) {
-    lines.push("", `missing external prerequisites: ${missingPrerequisites.length}`);
+    lines.push("", `missing prerequisites: ${missingPrerequisites.length}`);
     for (const missing of missingPrerequisites) {
       lines.push(`  missing -> ${missing.path} (${missing.reason})`);
     }

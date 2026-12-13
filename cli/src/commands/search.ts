@@ -84,7 +84,7 @@ export function runSearch(options: SearchOptions): unknown {
       query: options.query,
       mode: localSearch.mode,
       hitCount: localSearch.results.length,
-      docs: localSearch.results.slice(0, 10).map((entry) => entry.document.llmdocPath)
+      docs: paginated.items.filter(({ document }) => !document.sourceName).map(({ document }) => document.llmdocPath)
     });
   }
 

@@ -3,6 +3,26 @@
   "schema": "llmdoc.probes/v1",
   "concept": [
     {
+      "query": "adopt",
+      "expectOwner": "cli-runtime/retrieval-and-mutation.mdx",
+      "maxRank": 1
+    },
+    {
+      "query": "为什么刚更新完还显示落后一个提交？",
+      "expectOwner": "cli-runtime/state-and-validation.mdx",
+      "maxRank": 1
+    },
+    {
+      "query": "代码没变化的时候怎么发现过时的文档？",
+      "expectOwner": "workflows/prune-and-upgrade.mdx",
+      "maxRank": 1
+    },
+    {
+      "query": "How can I detect stale docs when no code has changed?",
+      "expectOwner": "workflows/prune-and-upgrade.mdx",
+      "maxRank": 3
+    },
+    {
       "query": "最小充分 语义路由图",
       "expectOwner": "architecture.mdx",
       "maxRank": 1

@@ -98,13 +98,11 @@ export function searchDocuments(
     };
   }
 
+  const pathMatches = exactFileMatches(filteredDocs, normalizedQuery);
+  if (pathMatches.length > 0) return { results: pathMatches, mode: "lexical" };
+
   const bigrams = cjkBigrams(query);
-  if (bigrams.length === 0) {
-    return {
-      results: [],
-      mode: "lexical"
-    };
-  }
+  if (bigrams.length === 0) return { results: [], mode: "lexical" };
   const minimumMatchedTokens = bigrams.length >= 4 ? Math.max(2, Math.ceil(bigrams.length * 0.25)) : 1;
   return {
     results: scoreDocuments(
@@ -117,6 +115,24 @@ export function searchDocuments(
   };
 }
 
+// Match a complete name after a text miss. A word in a general question
+// should never boost a document just because it occurs in a mapped path.
+function exactFileMatches(documents: ParsedDocument[], query: string): SearchResult[] {
+  if (!/^[\p{L}\p{N}_][\p{L}\p{N}._-]*$/u.test(query)) return [];
+  const results: SearchResult[] = [];
+  for (const document of documents) {
+    const paths = document.frontmatter.code?.paths;
+    if (!Array.isArray(paths)) continue;
+    const match = paths.find((entry) => {
+      if (typeof entry !== "string" || /[*?[\]{}]/u.test(entry)) return false;
+      const file = entry.replaceAll("\\", "/").split("/").pop()!.toLowerCase();
+      return file === query || file.replace(/\.[^.]+$/u, "") === query;
+    });
+    if (match) results.push({ document, score: 1, snippet: `code.paths: ${match}` });
+  }
+  return results;
+}
+
 function scoreDocuments(
   documents: ParsedDocument[],
   cache: SearchCacheFile,
@@ -127,38 +143,30 @@ function scoreDocuments(
     return [];
   }
 
-  const documentFrequency = new Map<string, number>();
-  for (const token of tokens) {
-    let count = 0;
-    for (const document of documents) {
-      const cacheKey = formatDocumentPath(document);
-      const searchableText = cache.entries[cacheKey]?.searchableText ?? buildSearchableText(document);
-      if (searchableText.includes(token.value)) {
-        count += 1;
-      }
-    }
-    documentFrequency.set(token.value, count);
-  }
+  const corpus = documents.map((document) => {
+    const cached = cache.entries[formatDocumentPath(document)];
+    return { document, text: cached?.searchableText ?? buildSearchableText(document), wordCount: cached?.wordCount };
+  });
+  const weighted = tokens.map(({ value, weight }) => {
+    const df = corpus.filter(({ text }) => text.includes(value)).length;
+    return { value, weight: weight * Math.log(1 + (documents.length - df + 0.5) / (df + 0.5)) };
+  });
 
-  return documents
-    .map((document) => {
-      const cacheKey = formatDocumentPath(document);
-      const searchableText = cache.entries[cacheKey]?.searchableText ?? buildSearchableText(document);
-      const wordCount = cache.entries[cacheKey]?.wordCount ?? countWords(searchableText);
+  return corpus
+    .map(({ document, text: searchableText, wordCount: cachedCount }) => {
+      let wordCount = cachedCount;
       let score = 0;
       let matchedTokenCount = 0;
 
-      for (const token of tokens) {
+      for (const token of weighted) {
         const frequency = countSubstring(searchableText, token.value);
         if (frequency === 0) {
           continue;
         }
         matchedTokenCount += 1;
-        const df = documentFrequency.get(token.value) ?? 0;
-        const idf = Math.log(1 + (documents.length - df + 0.5) / (df + 0.5));
+        wordCount ??= countWords(searchableText);
         score +=
           token.weight *
-          idf *
           ((frequency * 2.2) / (frequency + 1.2 * (1 - 0.75 + 0.75 * (wordCount / 200))));
       }
 
@@ -170,15 +178,14 @@ function scoreDocuments(
       return {
         document,
         score,
-        matchedTokenCount,
-        snippet: buildSnippet(
-          document.body,
-          tokens.map((token) => token.value)
-        )
+        matchedTokenCount
       };
     })
     .filter((entry) => entry.score > 0 && entry.matchedTokenCount >= options.minimumMatchedTokens)
-    .sort((left, right) => right.score - left.score || left.document.llmdocPath.localeCompare(right.document.llmdocPath));
+    .sort((left, right) => right.score - left.score || left.document.llmdocPath.localeCompare(right.document.llmdocPath))
+    .map(({ document, score }) => ({
+      document, score, snippet: buildSnippet(document.body, weighted, options.normalizedQuery)
+    }));
 }
 
 export function matchesCodePathPattern(pattern: string, repoRelativePath: string): boolean {
@@ -332,14 +339,35 @@ function unique(values: string[]): string[] {
   return [...new Set(values)];
 }
 
-function buildSnippet(body: string, tokens: string[]): string {
-  const lines = body.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const loweredTokens = tokens.map((token) => token.toLowerCase());
-  const line =
-    lines.find((candidate) => loweredTokens.some((token) => candidate.toLowerCase().includes(token))) ??
-    lines[0] ??
-    "";
-  return line.slice(0, 180);
+function buildSnippet(body: string, tokens: SearchToken[], query: string): string {
+  const limit = 180;
+  let best = "";
+  let bestScore = -1;
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const lower = line.toLowerCase();
+    const exact = lower.indexOf(query);
+    if (exact >= 0) {
+      const margin = Math.max(0, Math.floor((limit - query.length) / 2));
+      const start = Math.max(0, Math.min(exact - margin, line.length - limit));
+      return line.slice(start, start + limit);
+    }
+    // Score overlapping windows so a late match stays visible even on long lines.
+    for (let start = 0; start < line.length; start += limit / 2) {
+      const window = lower.slice(start, start + limit);
+      let score = 0;
+      for (const token of tokens) {
+        if (window.includes(token.value)) score += token.weight * (token.value.length === 1 ? 0.25 : 1);
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = line.slice(start, start + limit);
+      }
+      if (start + limit >= line.length) break;
+    }
+  }
+  return best;
 }
 
 function countSubstring(haystack: string, needle: string): number {

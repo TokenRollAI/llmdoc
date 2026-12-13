@@ -16,6 +16,13 @@ export function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
 }
 
+// Preload uses a separate mixed-script estimate. Keep historical convergence
+// snapshots and pagination on their original scale.
+export function estimatePreloadTokens(body: string): number {
+  const cjk = body.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff01-\uff60]/gu);
+  return Math.max(1, Math.ceil(body.length / 4 + (cjk?.length ?? 0) * 0.6));
+}
+
 export function extractLinks(body: string): string[] {
   const text = stripMarkdownLiterals(body);
   const links: string[] = [];

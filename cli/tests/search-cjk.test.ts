@@ -9,6 +9,34 @@ interface SearchPayload {
 }
 
 describe("CJK search", () => {
+  test("uses literal file names only for otherwise unmatched identifiers and respects filters", async () => {
+    const root = createFixture();
+    writeRepoFile(root, "llmdoc/commands/registration.mdx",
+      "---\ndescription: 登记现有知识\nkind: guide\ncode:\n  paths:\n    - src/commands/adopt.ts\n    - src/*/guess.ts\n---\n# 登记\n");
+    const search = async (...args: string[]) => JSON.parse((await runCli(["search", ...args, "--json"], root)).stdout);
+    for (const query of ["adopt", "ADOPT.ts"]) {
+      expect((await search(query)).results).toMatchObject([
+        { path: "llmdoc/commands/registration.mdx", snippet: "code.paths: src/commands/adopt.ts" }
+      ]);
+    }
+    expect((await search("guess")).results).toEqual([]);
+    expect((await search("adopt", "--kind", "reference")).results).toEqual([]);
+    expect((await search("adopt", "--topic", "api-client")).results).toEqual([]);
+    expect((await search("adopt unrelated")).results).toEqual([]);
+    writeRepoFile(root, "llmdoc/commands/other.mdx", "---\ndescription: adopt\nkind: guide\n---\n# Explicit adopt\n");
+    expect((await search("adopt")).results).toMatchObject([{ path: "llmdoc/commands/other.mdx" }]);
+  });
+
+  test("returns a bounded passage containing the strongest matching terms even late in a paragraph", async () => {
+    const root = createFixture();
+    writeRepoFile(root, "llmdoc/guide.mdx",
+      "---\ndescription: Status\nkind: guide\n---\n# Commit\n\n" + "background ".repeat(45) + "commit behind metadata-only\n");
+    const result = await runCli(["search", "commit behind", "--json"], root);
+    const snippet = JSON.parse(result.stdout).results[0].snippet;
+    expect(snippet).toContain("commit behind metadata-only");
+    expect(snippet.length).toBeLessThanOrEqual(180);
+  });
+
   test("segments natural Chinese queries without requiring manual spaces", async () => {
     const rootDir = createFixture();
     writeRepoFile(

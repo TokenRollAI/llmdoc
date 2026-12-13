@@ -273,6 +273,54 @@ code:
     expect(escaped.stdout).toContain("escapes the repository");
   });
 
+  test("equivalent local relation IDs agree across index, context, delta, and mv", async () => {
+    const root = createFixture();
+    const retry = "llmdoc/api-client/retry-policy.mdx";
+    const overview = "llmdoc/api-client/overview.mdx";
+    const owner = "api-client/error-model.mdx";
+    const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
+    writeRepoFile(root, retry, read(retry).replace(owner, "./api-client/./error-model.mdx"));
+    writeRepoFile(root, overview, read(overview).replace("api-client/retry-policy.mdx", "api-client\\error-model.mdx"));
+    writeRepoFile(root, "src/api/errors.ts", "export const RETRYABLE = [];\n");
+    commitAll(root, "alias relation IDs and change mapped code");
+
+    expect((await runCli(["validate"], root)).exitCode).toBe(0);
+    const index = JSON.parse((await runCli(["index", "--json"], root)).stdout);
+    expect(index.documents).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: retry, relations: { requires: [owner] } }),
+      expect.objectContaining({ path: overview, relations: { related: [owner] } })
+    ]));
+    const context = JSON.parse((await runCli(["context", "--files", "src/api/retry.ts", "--json"], root)).stdout);
+    expect(context.prerequisites).toMatchObject([{ path: "llmdoc/" + owner }]);
+    const delta = JSON.parse((await runCli(["delta", "--json"], root)).stdout);
+    expect(delta.needsReview).toEqual([retry]);
+    const untouched = read("llmdoc/architecture.mdx");
+    const next = "api-client/errors.mdx";
+    expect((await runCli(["mv", owner, next], root)).exitCode).toBe(0);
+    expect(read(retry)).toContain(next);
+    expect(read(overview)).toContain(next);
+    expect(read("llmdoc/architecture.mdx")).toBe(untouched);
+    expect((await runCli(["validate"], root)).exitCode).toBe(0);
+  });
+
+  test("context exposes missing local dependencies and mv refuses invalid or duplicate relations before writing", async () => {
+    const root = createFixture();
+    const retry = "llmdoc/api-client/retry-policy.mdx";
+    const owner = "api-client/error-model.mdx";
+    const original = fs.readFileSync(path.join(root, retry), "utf8");
+    writeRepoFile(root, retry, original.replace(owner, "./missing.mdx"));
+    const args = ["context", "--files", "src/api/retry.ts"];
+    expect((await runCli(args, root)).stdout).toContain("missing -> llmdoc/missing.mdx");
+    expect(JSON.parse((await runCli([...args, "--json"], root)).stdout).missingPrerequisites)
+      .toMatchObject([{ path: "llmdoc/missing.mdx" }]);
+    for (const target of [owner + "\n    - ./" + owner, "../escape.mdx", "./@team/doc.mdx"]) {
+      writeRepoFile(root, retry, original.replace(owner, target));
+      expect((await runCli(["validate"], root)).exitCode).toBe(1);
+      expect((await runCli(["mv", owner, "api-client/new.mdx"], root)).exitCode).toBe(1);
+      expect(fs.existsSync(path.join(root, "llmdoc", owner))).toBe(true);
+    }
+  });
+
   test("mv uses git move and rewrites links plus meta ledger", async () => {
     const rootDir = createFixture();
     writeRepoFile(
@@ -527,6 +575,7 @@ code:
     expect(sessionStart.stdout).toContain("investigator");
     expect(sessionStart.stdout).toContain("startup preload begins (2 document(s))");
     expect(sessionStart.stdout).toContain("do not need another search/show");
+    expect(sessionStart.stdout).toContain("Host truncation overrides the final completion marker");
     expect(sessionStart.stdout).toContain("=== llmdoc/architecture.mdx [architecture] (startup preload) ===");
     expect(sessionStart.stdout).toContain("=== llmdoc/api-client/error-model.mdx [reference] (startup preload) ===");
     expect(sessionStart.stdout).toContain("# 错误模型");

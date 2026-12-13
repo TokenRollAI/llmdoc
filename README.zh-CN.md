@@ -121,8 +121,13 @@ flowchart LR
 这些入口是备选关系，不是固定步骤。llmdoc 圈定工作集后，再使用原生工具核对
 源码原文、行号、测试行为、计数和 Git 状态。
 
-`context --files` 会逐个判断输入并报告 `unmappedFiles`；非空的 impacted
-结果不会再掩盖同批查询中未映射的其他路径。
+`context --files` 逐个报告未映射的输入 `unmappedFiles`，并通过
+`missingPrerequisites` 列出缺失的本地和外部前置文档。正文和描述没有命中时，
+可以用 `adopt` 这样的文件名或不带扩展名的名称精确查找，按 `code.paths` 提示核对对应文档。
+
+在 Git 仓库中，只有日志被忽略且未被跟踪时才会写入本地遥测。search 和 context
+仅记录当页返回的本地摘要，只有 show 计入主动读取。预载单独计数，参与过期复核。
+零命中或 CJK 降级查询会在本地保留经过清洗的短查询样本以便复查，请勿在查询中输入敏感数据。
 
 插件生命周期 hook 会通过 npm package alias 调用同一个 scoped CLI，避免宿主仓库中
 同名但尚未构建 bin 的本地或 `file:` 依赖遮蔽 hook runtime；日常交互命令仍使用上面的短写法。
@@ -170,8 +175,8 @@ npx -y @tokenroll/llmdoc serve
   `false` 才关闭。
 - `preload` 按顺序列出精确文档 ID，可以带或不带 `llmdoc/` 前缀。冷启动会按
   声明顺序直接注入完整本地正文（不截断），`preloadBudgetTokens`（默认 `4000`）
-  提供软预算告警，便于将低频项移出回既有 `tree`/`description` 渐进披露。只有最终完成标记
-  可见时才表示宿主提供了完整 preload；若标记缺失，只对缺少的正文执行 `show`。
+  对中日韩文字加权估算并给出软预算告警。末尾标记只说明 CLI 输出结束。标记缺失或
+  宿主提示中途截断时，用 `show` 补读任务需要的缺失内容。
 - compact 重入只列出配置的文档 ID，不会再次注入完整正文；优先延续
   `LLMDOC_STATE`，确有需要时才重新读取。
 - `validate` 会报告非法配置、不存在的路径与路径越界；规范化后指向同一文档的

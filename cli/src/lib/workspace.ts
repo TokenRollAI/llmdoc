@@ -108,6 +108,17 @@ function scanDocuments(
       return;
     }
     const frontmatter = parsed.data as unknown as DocumentFrontmatter;
+    // All local consumers (including reverse edges and moves) must see the IDs
+    // accepted by validation. Keep raw intact and leave invalid paths for diagnostics.
+    for (const key of ["requires", "related"] as const) {
+      const relations = frontmatter.relations;
+      if (!relations || !Array.isArray(relations[key])) continue;
+      relations[key] = relations[key].map((entry) => {
+        if (typeof entry !== "string" || isSourceRef(entry)) return entry;
+        const id = validateLlmdocRelativePath(entry);
+        return id.ok ? id.value : entry;
+      });
+    }
     const segments = llmdocPath.split("/");
 
     results.push({
@@ -256,6 +267,7 @@ export function validateWorkspace(workspace: WorkspaceData): ValidationIssue[] {
     }
 
     for (const relationPath of document.frontmatter.relations?.requires ?? []) {
+      if (typeof relationPath !== "string") continue; // Already reported by the schema.
       if (isSourceRef(relationPath)) {
         let parsedRef;
         try {
@@ -572,7 +584,7 @@ function validateMdxBody(body: string): string[] {
   return [...new Set(issues)];
 }
 
-function validateLlmdocRelativePath(input: string): { ok: true; value: string } | { ok: false; message: string } {
+export function validateLlmdocRelativePath(input: string): { ok: true; value: string } | { ok: false; message: string } {
   try {
     const normalized = normalizeRepoRelativePath(input);
     if (!normalized.endsWith(".mdx")) {
@@ -580,6 +592,9 @@ function validateLlmdocRelativePath(input: string): { ok: true; value: string } 
     }
     if (normalized.startsWith("llmdoc/")) {
       return { ok: false, message: `Path must be relative to llmdoc/, not the repository root: ${input}` };
+    }
+    if (isSourceRef(normalized) && !isSourceRef(input)) {
+      return { ok: false, message: `External references must start with @: ${input}` };
     }
     return { ok: true, value: normalized };
   } catch (error) {

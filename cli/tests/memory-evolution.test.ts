@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "../src/cli.js";
 import { TELEMETRY_MAX_BYTES } from "../src/lib/constants.js";
 import { gitCommitExists, readCommitTimestampMs } from "../src/lib/git.js";
-import { readTelemetryEvents, recordTelemetryEvent, telemetryFilePath } from "../src/lib/telemetry.js";
+import { readTelemetryEvents, recordTelemetryEvent, summarizeTelemetry, telemetryFilePath } from "../src/lib/telemetry.js";
 import { commitAll, createFixture, readMeta, stageFile, writeRepoFile } from "./helpers.js";
 
 const tempDirs: string[] = [];
@@ -44,6 +44,57 @@ afterEach(() => {
 });
 
 describe("retrieval telemetry, preload budget, dream, eval, and convergence refresh", () => {
+  it("counts displayed summaries separately from bodies and ignores legacy candidate IDs", async () => {
+    const root = trackFixture(createFixture());
+    enableTelemetryGitignore(root);
+    const args = ["context", "--files", "src/api/retry.ts", "--limit", "1", "--json"];
+    const first = JSON.parse((await runCli(args, root)).stdout);
+    const second = JSON.parse((await runCli([...args, "--cursor", first.pagination.nextCursor], root)).stdout);
+    const query = "重试";
+    const search = JSON.parse((await runCli(["search", query, "--limit", "1", "--json"], root)).stdout);
+    const events = readTelemetryEvents(root);
+    const visible = (item: { path: string }) => item.path.slice("llmdoc/".length);
+    expect(events.map((event) => event.docs)).toEqual([
+      first.impacted.map(visible), second.impacted.map(visible), search.results.map(visible)
+    ]);
+    expect(search.pagination.totalItems).toBeGreaterThan(1);
+    expect(events[2]).toMatchObject({ hitCount: search.pagination.totalItems });
+    expect(fs.readFileSync(telemetryFilePath(root), "utf8")).not.toContain(query);
+    const ts = new Date().toISOString();
+    const docs = ["legacy.mdx"];
+    for (const event of [
+      { ts, type: "context", docs, unmapped: ["src/legacy.ts"] },
+      { ts, type: "search", docs, query: "legacy", hitCount: 1, mode: "lexical" }
+    ]) fs.appendFileSync(telemetryFilePath(root), JSON.stringify(event) + "\n");
+    const stats = summarizeTelemetry(root);
+    expect(stats.byDocument.has("legacy.mdx")).toBe(false);
+    expect(stats.unmappedProbes[0]?.filePath).toBe("src/legacy.ts");
+    expect([...stats.byDocument.values()].every((entry) => entry.activeReads === 0)).toBe(true);
+    const id = visible(first.impacted[0]);
+    await runCli(["show", id], root);
+    expect(summarizeTelemetry(root).byDocument.get(id)).toMatchObject({ contextHitCount: 1, activeReads: 1 });
+  });
+
+  it("uses one mixed-script preload estimate for warnings and dream without changing growth", async () => {
+    const root = trackFixture(createFixture());
+    enableTelemetryGitignore(root);
+    fs.appendFileSync(path.join(root, "llmdoc/architecture.mdx"), "知识库".repeat(300));
+    const config = (preload: string[]) => writeRepoFile(root, "llmdoc.config.json",
+      JSON.stringify({ schema: "llmdoc.config/v1", startup: { preload, preloadBudgetTokens: 500 } }));
+    config([]);
+    for (let i = 0; i < 3; i++) recordTelemetryEvent(root, { type: "show", docs: ["architecture.mdx"] });
+    const report = async () => JSON.parse((await runCli(["dream", "--report", "--json"], root)).stdout);
+    const before = await report();
+    expect(before.preload.promoteCandidates).toEqual([]);
+    config(["architecture.mdx"]);
+    const after = await report();
+    expect(after.growth).toEqual(before.growth);
+    expect(after.preload.totalEstimatedTokens).toBeGreaterThan(700);
+    expect(after.preload.demoteCandidates[0].estimatedTokens).toBe(after.preload.totalEstimatedTokens);
+    expect((await runCli(["validate"], root)).stdout).toContain("config.startup.preload.budget-exceeded");
+    expect((await runCli(["hook", "session-start"], root)).stdout).toContain("~" + after.preload.totalEstimatedTokens + " tokens");
+  });
+
   it("gates telemetry on Git ignore/untracked state and isolates external @source/ activity", async () => {
     // 1. Consumer repo WITHOUT .gitignore: telemetry must NOT pollute working tree.
     const unignoredRepo = trackFixture(createFixture());

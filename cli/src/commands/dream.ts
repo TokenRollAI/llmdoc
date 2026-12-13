@@ -15,7 +15,7 @@ import { CliError } from "../lib/errors.js";
 import { parseYamlFrontmatter } from "../lib/frontmatter.js";
 import { repoPath, resolveInsideRoot } from "../lib/fs.js";
 import { isGitRepository, isShallowRepository, listGitTrackedFiles, readCommitTimestampMs } from "../lib/git.js";
-import { estimateTokens, extractTitle } from "../lib/markdown.js";
+import { estimatePreloadTokens, estimateTokens, extractTitle } from "../lib/markdown.js";
 import { getDocumentCodePaths } from "../lib/routing.js";
 import { matchesCodePathPattern, searchDocuments } from "../lib/search.js";
 import { computeGrowthState, isImplementationSurfacePath, loadIgnorePatterns } from "../lib/state.js";
@@ -548,22 +548,21 @@ function computePreloadRecommendations(
   promoteCandidates: Array<{ path: string; showCount: number; estimatedTokens: number; reason: string }>;
   demoteCandidates: Array<{ path: string; activeReads: number; estimatedTokens: number; reason: string }>;
 } {
-  const preloadedSet = new Set(preloadBudget.documents.map((item) => item.llmdocPath));
+  const preloaded = new Map(preloadBudget.documents.map((item) => [item.llmdocPath, item.estimatedTokens]));
   const promoteCandidates: Array<{ path: string; showCount: number; estimatedTokens: number; reason: string }> = [];
   const demoteCandidates: Array<{ path: string; activeReads: number; estimatedTokens: number; reason: string }> = [];
 
   for (const document of workspace.documents) {
     const stats = byDocument.get(document.llmdocPath);
-    if (!preloadedSet.has(document.llmdocPath)) {
-      if (
-        stats &&
-        stats.showCount >= hotThreshold &&
-        preloadBudget.totalEstimatedTokens + document.estimatedTokens <= preloadBudget.budgetTokens
-      ) {
+    const size = preloaded.get(document.llmdocPath);
+    if (size === undefined) {
+      if (!stats || stats.showCount < hotThreshold) continue;
+      const estimatedTokens = estimatePreloadTokens(document.body);
+      if (preloadBudget.totalEstimatedTokens + estimatedTokens <= preloadBudget.budgetTokens) {
         promoteCandidates.push({
           path: `llmdoc/${document.llmdocPath}`,
           showCount: stats.showCount,
-          estimatedTokens: document.estimatedTokens,
+          estimatedTokens,
           reason: "frequently fetched with show and fits within startup.preload budget"
         });
       }
@@ -571,20 +570,20 @@ function computePreloadRecommendations(
     }
 
     const activeReads = stats?.activeReads ?? 0;
-    const searchHits = stats?.searchHitCount ?? 0;
+    const summaryHits = (stats?.searchHitCount ?? 0) + (stats?.contextHitCount ?? 0);
     if (preloadBudget.exceedsBudget) {
       demoteCandidates.push({
         path: `llmdoc/${document.llmdocPath}`,
         activeReads,
-        estimatedTokens: document.estimatedTokens,
+        estimatedTokens: size,
         reason: "startup.preload exceeds soft budget; consider returning lower-frequency docs to description/tree disclosure"
       });
-    } else if (telemetryEventCount >= 5 && activeReads === 0 && searchHits === 0 && document.estimatedTokens >= 1200) {
+    } else if (telemetryEventCount >= 5 && activeReads === 0 && summaryHits === 0 && size >= 1200) {
       demoteCandidates.push({
         path: `llmdoc/${document.llmdocPath}`,
         activeReads,
-        estimatedTokens: document.estimatedTokens,
-        reason: "large preloaded doc saw no active reads or search hits in window; description/tree disclosure may suffice"
+        estimatedTokens: size,
+        reason: "large preloaded doc saw no shows or summary hits in window; description/tree disclosure may suffice"
       });
     }
   }

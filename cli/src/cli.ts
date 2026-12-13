@@ -117,7 +117,7 @@ export async function runCli(argv: string[], cwd = process.cwd(), stdin = ""): P
 
   program
     .command("search")
-    .description("search llmdoc documents lexically (Chinese segmentation with CJK bigram fallback)")
+    .description("search documents lexically (exact filename or stem on text miss, Chinese segmentation with CJK bigram fallback)")
     .argument("<query>", "search query")
     .option("--topic <topic>", "limit to a local topic or @source[/subdir]")
     .option("--kind <kind>", "filter by kind: architecture | guide | reference")
@@ -302,7 +302,7 @@ export async function runCli(argv: string[], cwd = process.cwd(), stdin = ""): P
     .option("--quiet", "suppress text output in --check mode when quiet")
     .option("--window-days <days>", "telemetry lookback window in days", parseInteger)
     .option("--stale-days <days>", "days since last verification before hot docs need review", parseInteger)
-    .option("--hot-threshold <count>", "minimum reads/preloads within the window to classify as hot", parseInteger)
+    .option("--hot-threshold <count>", "minimum shows plus startup preloads within the window to classify as hot", parseInteger)
     .action((commandOptions) => {
       let rootDir: string;
       try {

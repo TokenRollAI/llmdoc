@@ -136,7 +136,15 @@ set, use native tools for exact source text, line numbers, test behavior,
 counts, and Git state.
 
 `context --files` evaluates every input independently and reports
-`unmappedFiles`; a non-empty impacted set never hides unmapped siblings.
+`unmappedFiles`. Check `missingPrerequisites` for missing local or external dependencies.
+When prose has no match, an exact filename or stem such as `adopt` can return
+a `code.paths` hint. Open the owner to verify its guidance.
+
+In Git repositories, local telemetry is written only when the log is ignored and
+untracked. Search and context record local summaries from the returned page.
+Only `show` counts as an active read. Preloads count separately toward stale
+document review. Zero-hit and CJK fallback queries retain a short sanitized
+sample locally for rechecking. Avoid putting sensitive data in queries.
 
 Plugin lifecycle hooks invoke the same scoped CLI through an npm package alias.
 This prevents a same-name local or `file:` dependency without a built bin from
@@ -189,9 +197,10 @@ the nearest Git root that owns `llmdoc/`:
   SessionStart inserts their bodies directly in the listed order without
   truncating local documents, while `preloadBudgetTokens` (default `4000`) adds
   a soft token budget warning in `validate` and cold SessionStart so low-frequency
-  docs can return to progressive `tree`/`description` disclosure. A final
-  completion marker confirms that the host supplied the full preload; without
-  it, retrieve only the missing body with `show`.
+  docs can return to progressive `tree`/`description` disclosure. This estimate
+  gives CJK characters more weight. The final marker confirms CLI output only.
+  If it is missing or the host reports truncation anywhere, use `show` for
+  needed content that may be missing.
 - Compact re-entry lists configured document IDs but does not inject their full
   bodies again. Continue from `LLMDOC_STATE` and retrieve a body only if needed.
 - `validate` reports malformed config, missing paths, and path escapes.

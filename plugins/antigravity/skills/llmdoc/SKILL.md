@@ -19,20 +19,20 @@ Before broad discovery (and when entering a new subsystem), pick one CLI entry p
 
 | Intent | Entry point |
 |---|---|
-| Concept, contract, or "where is X?" | `search <query>` |
+| Concept, contract, exact filename or stem, or "where is X?" | `search <query>` |
 | Owners and blast radius of source files | `context --files <path...>` |
 | Cold start or unclear scope | `tree` |
 | Known topic, source, or kind | `index --topic <topic\|@source>` / `--kind <kind>` |
 | Bodies of identified docs (local or `@source/`) | `show <path...>` |
 
-Once llmdoc narrows the working set, use native tools for live facts (source text, line numbers, tests, git state). Stop retrieving once context is sufficient.
+Once llmdoc narrows the working set, use native tools for live facts (source text, line numbers, tests, git state). Treat `code.paths` snippets as file hints. Check `missingPrerequisites` for gaps before relying on a dependency chain. Stop retrieving once context is sufficient.
 
 Maintenance commands are not routine retrieval: use `delta` for `/llmdoc:update`, `dream --report` / `dream --check` for `/llmdoc:dream` (and external Harness cron), and `eval` for `llmdoc.probes.json`.
 
 ## CLI & Operating Rules
 
 - Never add `@tokenroll/llmdoc` to the project's `package.json`/lockfile, and never call bare `npx llmdoc`. Pin with `@<version>` when reproducibility matters.
-- Local scratch notes and fail-open access telemetry live under `.llmdoc-tmp/` (telemetry is only persisted when `.llmdoc-tmp/telemetry/access.jsonl` is gitignored and untracked).
+- Local scratch notes and fail-open access telemetry live under `.llmdoc-tmp/` (telemetry is only persisted when `.llmdoc-tmp/telemetry/access.jsonl` is gitignored and untracked in Git). Zero-hit and CJK fallback queries can be stored locally for rechecks. Keep sensitive data out of queries.
 - Stable `llmdoc/` writes belong to `recorder`; `llmdoc/meta.json` changes go through CLI only (`new`, `adopt`, `mv`, `fingerprint`, `commit`).
 - Align with the user before non-trivial edits. If `llmdoc/` is missing, suggest `/llmdoc:init`.
 - Finish durable code changes with `/llmdoc:update`; run periodic offline consolidation with `/llmdoc:dream` (or via Harness cron gated by `dream --check --quiet`). Never suggest `/llmdoc:upgrade` unless explicitly requested.

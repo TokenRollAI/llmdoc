@@ -130,7 +130,7 @@ Do not preserve current file lists, line counts, release snapshots, copied CLI h
 
 ### `description`
 
-Write a compact retrieval promise, not an abstract summary. Include the distinctive responsibility, contract terms, and questions a developer is likely to search. Avoid descriptions that could apply to several documents, such as “architecture overview” or “core behavior.”
+Write a compact retrieval promise. If lexical text misses, a single exact filename or stem can surface a literal `code.paths` entry. This hint locates an owner but cannot establish that its prose answers the question. Include the distinctive responsibility, contract terms, and questions a developer is likely to search. Avoid descriptions that could apply to several documents, such as “architecture overview” or “core behavior.”
 
 ### `code.paths`
 
@@ -151,7 +151,7 @@ Do not add a broad package glob merely to raise coverage. If an unrelated siblin
 
 ### `relations`
 
-Use `requires` only when a caller must read the prerequisite to apply this document safely. Use `related` for useful neighbors. Relations connect owner documents; they do not compensate for missing `code.paths` or recreate a manual index tree.
+Use `requires` only when a caller must read the prerequisite to apply this document safely. Use `related` for useful neighbors. Write local IDs relative to `llmdoc/` with forward slashes. Dot segments and backslashes normalize before validation, retrieval and moves. Duplicate normalized IDs in a list fail validation. Inspect `context` for missing local or external prerequisites. Relations connect owner documents; they do not compensate for missing `code.paths` or recreate a manual index tree.
 
 ## Bootstrap procedure
 

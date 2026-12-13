@@ -6,7 +6,8 @@ import { CliError } from "../lib/errors.js";
 import { findProjectRoot, normalizeRepoRelativePath, repoPath, resolveInsideRoot } from "../lib/fs.js";
 import { gitMove, gitRestorePaths } from "../lib/git.js";
 import { MoveMapping, updateDocumentForMove, writeFileIfChanged } from "../lib/rewrite.js";
-import { loadWorkspace } from "../lib/workspace.js";
+import { validateDocFrontmatter } from "../lib/schema.js";
+import { loadWorkspace, validateLlmdocRelativePath } from "../lib/workspace.js";
 import { LLMDOC_CONFIG_FILENAME, rewriteStartupPreloadForMove } from "../lib/config.js";
 import { isSourceRef } from "../lib/source-id.js";
 import { MetaLedger, ParsedDocument } from "../types.js";
@@ -62,6 +63,22 @@ export function runMove(options: MoveOptions): unknown {
   }
 
   const mapping = buildMoveMapping(beforeWorkspace.documents, beforeWorkspace.llmdocDir, fromAbsolutePath, toAbsolutePath);
+  // A malformed relation can hide an incoming edge. Reject it before git mv,
+  // including duplicate paths that become identical after normalization.
+  if (beforeWorkspace.unparsedDocPaths?.size) {
+    throw new CliError("Cannot safely rewrite references in unparsed documents. Run llmdoc validate.");
+  }
+  for (const doc of beforeWorkspace.documents) {
+    const relations = doc.frontmatter.relations;
+    if (!relations) continue;
+    const errors = validateDocFrontmatter(doc.frontmatter);
+    if (errors.length) throw new CliError(`Invalid front matter in ${doc.repoPath}: ${errors.join(", ")}`);
+    for (const target of [...(relations.requires ?? []), ...(relations.related ?? [])]) {
+      if (isSourceRef(target)) continue;
+      const checked = validateLlmdocRelativePath(target);
+      if (!checked.ok) throw new CliError(`Invalid relation in ${doc.repoPath}: ${checked.message}`);
+    }
+  }
   const configRewrite = beforeWorkspace.llmdocConfig.config
     ? rewriteStartupPreloadForMove(beforeWorkspace.llmdocConfig.config, mapping)
     : { config: null, changed: false };

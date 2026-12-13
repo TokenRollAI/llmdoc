@@ -40,9 +40,9 @@ This command does not authorize source-code edits. In unattended Harness cron ru
    - If `status` is `quiet` and this is an automated/cron run (or no advisory hints need manual action), stop immediately and report `no_change`.
 
 2. Triage signals with `investigator` (for code verification) and `recorder` (for tracked doc edits):
-   - **Hot stale docs (zero-diff audit)**: Verify high-traffic docs against current source/tests even when `delta` reports zero code changes. Fix wrong premises; mark accurate docs verified unchanged.
+   - **Hot stale docs (zero-diff audit)**: Verify frequently shown or preloaded docs against current source/tests even when `delta` is empty. Only `show` counts as an active read. A returned summary or startup injection does not prove the agent used the knowledge. Fix wrong premises; mark accurate docs verified unchanged.
    - **Cross-session reflection clusters**: Verify factual claims against code/tests, merge related candidates into one canonical owner (avoiding multi-page overwrite loss), and resolve consumed candidates only on success.
-   - **Search blind spots & unmapped probes**: Improve owner `description` vocabulary or repair missing `code.paths` when real gaps exist; read [Knowledge Topology and Context Floor](../llmdoc/references/knowledge-topology.md) before topology changes.
+   - **Search blind spots & unmapped probes**: Use natural-language eval probes to catch incorrect rankings even when results exist. Improve owner `description` vocabulary or repair missing `code.paths` when real gaps exist; read [Knowledge Topology and Context Floor](../llmdoc/references/knowledge-topology.md) before topology changes.
    - **Preload budget & promotion/demotion**: Read [Startup Configuration](../llmdoc/references/startup-config.md) when `startup.preload` exceeds the soft budget or shows demote/promote candidates. Return low-frequency docs to progressive `description`/`tree` disclosure rather than inventing another preload format (or explicitly justify/adjust `startup.preloadBudgetTokens`).
    - **Borges abstraction risk**: Trim reconstructable source inventory from docs whose token size approaches their mapped source.
 

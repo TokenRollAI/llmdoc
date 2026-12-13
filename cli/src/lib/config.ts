@@ -12,6 +12,7 @@ import type {
 } from "../types.js";
 import { DEFAULT_LOCAL_PRELOAD_BUDGET_TOKENS, MAX_EXTERNAL_PRELOAD_BYTES } from "./constants.js";
 import { normalizeRepoRelativePath, resolveInsideRoot } from "./fs.js";
+import { estimatePreloadTokens } from "./markdown.js";
 import { validateLlmdocConfig } from "./schema.js";
 import { formatDocumentPath, isSourceRef, isValidSourceAlias, normalizeSourceSubdir, parseSourceDocId } from "./source-id.js";
 import { parseRefreshDurationMs, validateGitRef, validateGitSourceUrl } from "./sources.js";
@@ -448,11 +449,9 @@ export function computeLocalPreloadBudget(
     if (!doc) {
       continue;
     }
-    documents.push({
-      llmdocPath: doc.llmdocPath,
-      estimatedTokens: doc.estimatedTokens
-    });
-    totalEstimatedTokens += doc.estimatedTokens;
+    const estimatedTokens = estimatePreloadTokens(doc.body);
+    documents.push({ llmdocPath: doc.llmdocPath, estimatedTokens });
+    totalEstimatedTokens += estimatedTokens;
   }
 
   return {
@@ -492,7 +491,7 @@ export function formatStartupPreloadDocuments(
   const lines: string[] = [];
   if (emitted.length > 0) {
     lines.push(
-      `llmdoc startup preload begins (${emitted.length} document(s)). The configured bodies are provided directly below. If the final completion marker is visible, these bodies are complete and do not need another search/show; otherwise retrieve any missing document with npx -y @tokenroll/llmdoc show.`
+      `llmdoc startup preload begins (${emitted.length} document(s)). Intact bodies do not need another search/show. Host truncation overrides the final completion marker, even when it is visible. Retrieve only needed missing or truncated documents with npx -y @tokenroll/llmdoc show.`
     );
     for (const document of emitted) {
       const displayPath = formatDocumentPath(document);

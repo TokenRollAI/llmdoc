@@ -50,6 +50,7 @@ export type TelemetryEvent =
   | {
       ts: string;
       type: "search";
+      pageOnly: true;
       query: string;
       mode: "lexical" | "cjk-bigram-fallback";
       hitCount: number;
@@ -58,6 +59,7 @@ export type TelemetryEvent =
   | {
       ts: string;
       type: "context";
+      pageOnly: true;
       docs: string[];
       unmapped: string[];
     };
@@ -358,7 +360,6 @@ export function summarizeTelemetry(
       for (const docPath of event.docs) {
         const stats = ensureDoc(docPath);
         stats.contextHitCount += 1;
-        stats.activeReads += 1;
         stats.totalTouches += 1;
         stats.lastAccessedAt = updateLatest(stats.lastAccessedAt, event.ts);
       }
@@ -462,21 +463,23 @@ function parseStoredTelemetryLine(line: string, cutoffMs: number, futureLimitMs:
     ) {
       return null;
     }
-    const query = sanitizeQuery(parsed.query);
-    if (!query) {
+    const query = parsed.mode === "lexical" && parsed.hitCount > 0 ? "" : sanitizeQuery(parsed.query);
+    if (query === null) {
       return null;
     }
     return {
       ts: parsed.ts,
       type: "search",
+      pageOnly: true,
       query,
       mode: parsed.mode,
       hitCount: Math.max(0, Math.floor(parsed.hitCount)),
-      docs: Array.isArray(parsed.docs) ? sanitizeLocalDocs(parsed.docs) : []
+      // Legacy IDs came from unpaginated candidates, not the displayed page.
+      docs: parsed.pageOnly === true && Array.isArray(parsed.docs) ? sanitizeLocalDocs(parsed.docs) : []
     };
   }
   if (parsed.type === "context") {
-    const docs = Array.isArray(parsed.docs) ? sanitizeLocalDocs(parsed.docs) : [];
+    const docs = parsed.pageOnly === true && Array.isArray(parsed.docs) ? sanitizeLocalDocs(parsed.docs) : [];
     const unmapped = Array.isArray(parsed.unmapped) ? sanitizeLocalUnmapped(parsed.unmapped) : [];
     if (docs.length === 0 && unmapped.length === 0) {
       return null;
@@ -484,6 +487,7 @@ function parseStoredTelemetryLine(line: string, cutoffMs: number, futureLimitMs:
     return {
       ts: parsed.ts,
       type: "context",
+      pageOnly: true,
       docs,
       unmapped
     };
@@ -511,10 +515,11 @@ function normalizeEvent(input: TelemetryEventInput): TelemetryEvent | null {
     return {
       ts,
       type: "search",
-      query,
+      pageOnly: true,
+      query: input.hitCount === 0 || input.mode === "cjk-bigram-fallback" ? query : "",
       mode: input.mode,
       hitCount: Math.max(0, Math.floor(input.hitCount)),
-      docs: sanitizeLocalDocs(input.docs).slice(0, 10)
+      docs: sanitizeLocalDocs(input.docs)
     };
   }
   const docs = sanitizeLocalDocs(input.docs);
@@ -522,7 +527,7 @@ function normalizeEvent(input: TelemetryEventInput): TelemetryEvent | null {
   if (docs.length === 0 && unmapped.length === 0) {
     return null;
   }
-  return { ts, type: "context", docs, unmapped };
+  return { ts, type: "context", pageOnly: true, docs, unmapped };
 }
 
 function serializeBoundedEvent(event: TelemetryEvent): string | null {
@@ -559,7 +564,7 @@ function serializeBoundedEvent(event: TelemetryEvent): string | null {
       candidate = { ...candidate, query, docs };
       line = `${JSON.stringify(candidate)}\n`;
     }
-    return query ? line : null;
+    return line;
   }
 
   const docs = candidate.docs.slice();
