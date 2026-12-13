@@ -55,6 +55,10 @@ jobs:
       - name: Evaluate dogfood routing probes
         run: npm run eval:dogfood
 
+      - name: Check historical agent tasks offline
+        if: matrix.node == 22
+        run: npm run eval:agents
+
       - name: Check Antigravity plugin
         run: npm run check:antigravity
 

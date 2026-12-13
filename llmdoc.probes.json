@@ -3,6 +3,11 @@
   "schema": "llmdoc.probes/v1",
   "concept": [
     {
+      "query": "Agent eval 历史任务",
+      "expectOwner": "plugin-packaging/development-and-release.mdx",
+      "maxRank": 1
+    },
+    {
       "query": "adopt",
       "expectOwner": "cli-runtime/retrieval-and-mutation.mdx",
       "maxRank": 1
@@ -65,6 +70,10 @@
   ],
   "file": [
     {
+      "path": "tests/agent-eval/grade.mjs",
+      "expectOwner": "plugin-packaging/development-and-release.mdx"
+    },
+    {
       "path": "cli/src/commands/hook.ts",
       "expectOwner": "cli-runtime/state-and-validation.mdx"
     },
@@ -103,6 +112,10 @@
     }
   ],
   "negative": [
+    {
+      "path": "tests/parity-checklist.md",
+      "forbidOwner": "plugin-packaging/development-and-release.mdx"
+    },
     {
       "path": "scripts/check-prompt-budget.mjs",
       "forbidOwner": "cli-runtime/retrieval-and-mutation.mdx"

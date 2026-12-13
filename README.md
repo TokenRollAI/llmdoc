@@ -273,6 +273,11 @@ repository.
 
 ## Develop this repository
 
+Run `npm run eval:agents` with full Git history to check the historical coding
+tasks offline. This checks the graders against known broken and fixed versions.
+The [agent evaluation guide](tests/agent-eval/README.md) covers the separate,
+opt-in model run and how to interpret paired results.
+
 The repository root is a private development workspace; the public consumer
 artifact is the `@tokenroll/llmdoc` CLI. Claude skills and agents are canonical,
 and the Codex and Antigravity plugins mirror their instructions.

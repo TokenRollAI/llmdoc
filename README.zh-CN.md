@@ -235,6 +235,9 @@ Codex CLI 中运行 `/plugins` 浏览 Plugins Directory。安装后请打开新�
 
 ## 开发本仓库
 
+在包含完整 Git 历史的仓库执行 `npm run eval:agents`，即可离线核对历史任务在修复前后的判分。
+真实模型对照需要显式启用，运行方法和结果解读见[任务评测指南](tests/agent-eval/README.md)。
+
 仓库根目录是私有开发工作区；面向消费方的公开产物是 `@tokenroll/llmdoc` CLI。
 Claude skills 和 agents 是准源，Codex 和 Antigravity 插件从这里同步指令。
 

@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { eventCounter, summary } from "./metrics.mjs";
+
+test("usage and completed commands are counted without retaining content", () => {
+  const counter = eventCounter();
+  counter.add("non-JSON diagnostic");
+  counter.add("null");
+  const item = { type: "command_execution", command: "node cli/dist/bin/llmdoc.js show private.mdx", aggregated_output: "private" };
+  counter.add(JSON.stringify({ type: "item.started", item }));
+  counter.add(JSON.stringify({ type: "item.completed", item }));
+  counter.add(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 42, cached_input_tokens: 7, output_tokens: 8 } }));
+  assert.deepEqual(counter.finish(0, false), {
+    status: "completed", input: 42, cached: 7, output: 8, commands: 1, retrievalCommands: 1
+  });
+});
+
+test("incomplete turns, timeouts and unknown usage cannot look like cheap successes", () => {
+  const counter = eventCounter();
+  assert.equal(counter.finish(0, false).status, "agent_error");
+  assert.equal(counter.finish(1, true).status, "timeout");
+  counter.add('{"type":"turn.completed"}');
+  assert.equal(counter.finish(0, false).input, null);
+  counter.add('{"type":"turn.failed"}');
+  assert.equal(counter.finish(0, false).status, "agent_error");
+});
+
+test("paired gains and losses require matching task and repetition with a valid baseline", () => {
+  const row = (arm, repeat, status, ms) => ({ task: "relations", arm, repeat, status, ms });
+  const report = summary([
+    row("off", 1, "pass", 200), row("off", 2, "fail", 100), row("off", 3, "timeout", 300),
+    row("ondemand", 1, "fail", 120), row("ondemand", 2, "pass", 80), row("ondemand", 3, "pass", 70),
+    { ...row("ondemand", 1, "pass", 100), task: "summaries" }
+  ]);
+  assert.equal(report[0].errors, 1);
+  assert.equal(report[0].deltaMs, 0);
+  assert.deepEqual(report[1], {
+    arm: "ondemand", attempts: 4, scored: 4, passed: 3, errors: 0, pairs: 2, wins: 1, losses: 1,
+    unpaired: 2, deltaMs: -50, deltaInput: null, deltaCached: null, deltaUncached: null, deltaOutput: null, deltaCommands: null
+  });
+  assert.equal(report[2].deltaMs, null);
+});
+
+test("uncached input is calculated per run before computing the median", () => {
+  const [, demand] = summary([[200, 40], [500, 490], [100, 90]].flatMap(([input, cached], repeat) => [
+    { task: "relations", arm: "off", status: "pass", repeat, input: 100, cached: 80 },
+    { task: "relations", arm: "ondemand", status: "pass", repeat, input, cached }
+  ]));
+  assert.equal(demand.deltaUncached, -10);
+});

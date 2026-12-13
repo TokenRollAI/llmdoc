@@ -2,3 +2,4 @@
 /.agent/** export-ignore
 /.claude export-ignore
 /.claude/** export-ignore
+/tests/agent-eval/*.mjs export-ignore
