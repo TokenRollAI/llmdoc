@@ -46,6 +46,8 @@ CI 中的 `eval:agents` 步骤只运行离线判分器与指标测试，不调�
 
 真实评测的 `--adaptive` 模式只比较同一历史快照和题面的 on-demand 与自动选段两组，自动组用当前构建的 `context --task` 从同期知识选段；隐藏 evidence 仅用于离线校准，不能进入选择输入。选段携带的读取复核提示必须原样进入模型输入，selector 版本、相关构建代码 hash 与最终 selection hash 随结果保存，避免把后来变化的证据算法误当成同一实验。空选段必须退化为与 on-demand 相同的提示，准备时间与 passage token 单独报告，收益和损失均以同轮 on-demand 为配对基线。候选只允许把 `cli/src/**/*.ts` 复制到干净评分副本，脚本、测试、构建产物和当前仓知识不得跨过隔离边界。
 
+`--review` 对照先用历史 CLI 实际完成提交来证明“未映射源码也会阻塞”的规则错误。文档验证锚点到任务起点的映射路径无差异，只证明路径变化无法发现这条错误。归档刻意不含 `.git`，所以 warned 组只能检验“Git 证据不可用”的 unknown 提示，不能外推 dirty 或 committed warning 的效果。stale、warned、corrected 三组使用同一题面、源码和按需检索边界；修正文案只存在于隔离副本。判分同时要求原任务和独立的未映射源码检查通过，并用一份能过原题却失败于第二检查的过严实现校准，防止把复制错误规则误计为成功。源码/测试是否被看到只能由成功命令的可观察输出形成可空指标，不能证明阅读时机、理解或采纳；报告只保留 prompt hash 与聚合数据，不保留输出正文。
+
 ## Lifecycle hook 发布验证
 
 hook 的发布边界包含宿主 cwd 中的 npm package 解析、发布包的 bin 链接和 CLI 启动，而不只是 `hook` 命令进入后的业务逻辑。发布验证必须从 `hooks/hooks.json` 读取并执行真实 lifecycle 命令，在可见同名 local/`file:` 依赖的消费方环境中确认 alias 仍选择发布 runtime，并验证 SessionStart 的文本与 Stop/PreCompact 的 JSON 契约。静态命令前缀检查、直接运行仓库 `dist` 或只调用内部 hook handler 都不能替代这项验证，因为它们绕过了发生遮蔽的启动层。
