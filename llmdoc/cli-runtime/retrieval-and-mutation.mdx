@@ -68,7 +68,9 @@ code:
 
 `search` 先做中文词法分段，使连续 CJK 查询不依赖人工空格；词法零召回时，单个精确文件名或 stem 可返回 literal `code.paths` 定位提示，CJK 查询才降级到确定性的 bigram。路径提示只证明 owner 位置，不证明正文已回答问题；降级必须在文本与 JSON 中显式暴露。摘要从正文中选择覆盖高权重查询词的有界窗口，避免首个弱命中或长行截断掩盖真正证据。
 
-`context --task` 是任务到达后可选的本地选段入口，用任务文本从本地文档中确定性选择少量完整段落，并连同文档路径与章节来源返回。它不拉取或检索 `sources`、不写 search cache/telemetry，也不改变 SessionStart 与 startup preload 约定。段落必须整体落入预算，过大段落、弱匹配或预算不足时宁可返回空并引导调用者回到 `search` / `context --files` / `show`；结果只是相关证据候选，不承诺包含 owner 的完整 `requires` 闭包，应用规则前仍需沿文件路由或正文核对前置条件。该入口不接受 cursor，也不与 `--files` 混用。
+`context --task` 是任务到达后可选的本地选段入口，用任务文本从本地文档中确定性选择少量完整段落，并连同文档路径与章节来源返回。它不拉取或检索 `sources`、不写 search cache/telemetry，也不改变 SessionStart 与 startup preload 约定。段落必须连同读取复核提示整体落入预算，过大段落、弱匹配或预算不足时宁可返回空并引导调用者回到 `search` / `context --files` / `show`。如果原段落能选中但加入必需 warning 后预算不足，JSON 以 `reviewBudgetExceeded` 区分普通空结果，文本要求增加预算或直接 `show`；同一 owner 的多段只提示一次。结果只是相关证据候选，不承诺包含 owner 的完整 `requires` 闭包，应用规则前仍需沿文件路由或正文核对前置条件。该入口不接受 cursor，也不与 `--files` 混用。
+
+`show` 在不改写正文的情况下给本地文档附加同一复核信号，并把 warning 纳入分页预算；外部文档保持只读且不使用消费仓证据。文本和 JSON 都必须保留原因、最多三个实现路径样本与一跳前置文档来源，调用者再用 `delta` 获取完整影响面。
 
 外部源文档只在内存中参与检索，消费仓库的 `.llmdoc-tmp/cache/search-index.json` 与 `.llmdoc-tmp/telemetry/access.jsonl` 严格只持久化本地文档。遥测全程 fail-open，并以目录/文件防符号链接、常规文件复核与并发锁保护写入；Git 仓库只有在日志已被忽略且未被追踪时才落盘。search/context 只记录实际返回页中的本地摘要 ID，只有 `show` 计入主动正文读取。普通有命中的 lexical 查询不持久化原文；零命中或 CJK 降级查询保留经过清洗的短样本供 Dream 复验。旧遥测没有分页证据，不能把其中的候选 IDs 回填成展示或读取事实；任何路径都不得保存 `@source/` 查询、正文或对话原文。
 

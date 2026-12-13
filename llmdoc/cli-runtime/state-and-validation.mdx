@@ -15,6 +15,7 @@ code:
     - cli/src/lib/git.ts
     - cli/src/lib/output-schema.ts
     - cli/src/lib/repository-health.ts
+    - cli/src/lib/read-review.ts
     - cli/src/lib/routing.ts
     - cli/src/lib/schema.ts
     - cli/src/lib/telemetry.ts
@@ -31,6 +32,7 @@ code:
     - cli/tests/sources-cli.test.ts
     - cli/tests/viewer-state.test.ts
     - cli/tests/viewer-http.test.ts
+    - cli/tests/read-review.test.ts
     - cli/tests/cold-start.test.ts
     - cli/schemas/config.schema.json
     - cli/schemas/doc-frontmatter.schema.json
@@ -71,12 +73,14 @@ code:
 
 `delta` 先用 `code.paths` 找直接受影响文档，再沿 `relations.requires` 反向扩展一跳为 needs-review。未映射路径、反向复核、影响过广、dirty 关联代码或失效 revision 会把建议模式抬到 deep。命中表示必须复核，不表示正文必须变化。
 
-revision 推进前必须确认 Git 可推进且目标 owner 的关联实现无 dirty；全量推进及 `--refresh-convergence` 全库快照刷新要求所有已映射实现表面 clean。正文仍成立的 owner 只刷新有效性锚点与核验时间。
+revision 推进前必须确认 Git 可推进、能够完整枚举 staged/unstaged/untracked 路径且目标 owner 的关联实现无 dirty；工作区路径无法枚举时不能降级为空集合，`fingerprint` 与 `commit` 必须共同拒绝推进。逐文档历史比较失败则使 delta 退化并在读取时提示 unknown，仍允许人工核验后重新设定锚点。全量推进及 `--refresh-convergence` 全库快照刷新要求所有已映射实现表面 clean。正文仍成立的 owner 只刷新有效性锚点与核验时间。
 
 `status` 与 Viewer 共用 repository health 判定：原始 commits-behind 保留为 Git 历史可观测值，知识陈旧度只计其中触碰 implementation surface 的 relevant commit。因而“刚更新完仍落后一个提交”可能只是 fingerprint 创建的纯 `llmdoc/meta.json` follow-up；behind 全为 metadata-only 时仍是 knowledge-clean，不能直接渲染成 stale。无法可靠计算 relevant 数量时必须保持 unknown/degraded，重复收尾应成为 no-op。
 
+读取时复核信号只报告可观察到的风险，不宣称正文在语义上有效。对被读取的本地文档，系统按逐文档 `validatedRevision` 和 `code.paths` 区分工作树 dirty、核验后已提交变更、缺少 revision 与 Git 证据不可用；无法读取 Git/index 或 revision 无效时必须保守标记 unknown，同时仍返回正文。再检查一跳本地 `requires`，只提示缺失或自身存在风险的前置 owner，不递归传播，也不把前置实现路径归到当前文档。外部 `@source` 文档不能用消费仓 Git 评估，因此不附加本地复核结论；没有 warning 也不等于已证明新鲜。
+
 ## Hook 信号边界
 
-hook 对受追踪仓库文件只读且全程 fail-open（冷启动仅在 `.llmdoc-tmp/telemetry/access.jsonl` 已被 Git 忽略且未被追踪时追加本地遥测）。SessionStart 遇到配置问题时保留基础状态信号与校验指引，并按 schema 是否仍可解释字段采用上述分级降级；状态或配置读取异常也不能阻塞宿主会话。
+hook 对受追踪仓库文件只读且全程 fail-open（冷启动仅在 `.llmdoc-tmp/telemetry/access.jsonl` 已被 Git 忽略且未被追踪时追加本地遥测）。SessionStart 复用同一 delta 快照评估本地 preload，最多内联三条具体复核提示，更多项只给数量与按需 `show` 指引；Git 证据退化时不能同时声称“无可行动影响”。即使某篇 preload 的独立锚点可正常比较，全局 baseline 无法解析仍必须保留整体降级提醒，不能由单篇 clean 结论覆盖。配置问题仍保留基础状态信号与校验指引，并按 schema 是否仍可解释字段采用分级降级；状态或配置读取异常也不能阻塞宿主会话。
 
 代码更新信号来自过滤后的 impact/unmapped 路径；`llmdoc.config.json`、`llmdoc.config.local.json` 与 `llmdoc.probes.json` 均属于知识控制面，与 `llmdoc/**`、临时目录（含 `.llmdoc-tmp/telemetry/access.jsonl`）和 ignore 命中项一样，不制造 implementation delta、unmapped 或 relevant-commit 陈旧信号。pending reflection 候选另行计数，即使没有代码 delta 也能提示 reflection update。compact 只延续候选标识和必要 `LLMDOC_STATE`，不复制 transcript。
